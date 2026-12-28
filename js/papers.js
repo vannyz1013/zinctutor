@@ -551,6 +551,7 @@ async function solveTwice(ctx, say, live){
   if (cmp.status === "disagree"){ say("The two attempts disagree, so solving it once more with more thinking…"); try { const c = await firstTry(ctx, {onText: live}), again = await compare(c, b); a = c; cmp = again; a.risk = Math.max(a.risk, 10); } catch (e) { console.warn(e); } }
   if (cmp.status === "unsure") return Object.assign(a, {mode: "once", risk: Math.max(a.risk, b.risk, 15), cmp: cmp.rows, alt: b, onceWhy: UNSURE});
   if (cmp.status === "open") return Object.assign(a, {mode: "once", risk: Math.max(a.risk, b.risk, 15), onceWhy: "Open-ended question: there is no single final answer to cross-check."});
+  if (cmp.status === "twice" && Math.min(a.risk, b.risk) >= 40) return Object.assign(a, {mode: "once", risk: Math.max(a.risk, b.risk), cmp: cmp.rows, onceWhy: "The two attempts agree, but the AI itself doubts them. It may not have read the figure or a value."});
   if (cmp.status === "twice") return Object.assign(a, {mode: "twice", risk: Math.max(Math.round((a.risk + b.risk) / 2), 4), cmp: cmp.rows});
   return Object.assign(a, {mode: "disagree", risk: Math.max(a.risk, b.risk, 40), cmp: cmp.rows, alt: b});
 }
@@ -979,7 +980,7 @@ async function renderAnswer(errMsg){
   if (!q){ box.innerHTML = ui.busy[p.id] ? `<div class="prog"><div><span class="spin"></span>${esc(ui.busy[p.id])}</div></div>` : `<div class="empty"><h3>Pick a question</h3><p>Choose a question above the paper. If none are listed, press “Edit list” to add them.</p></div>`; return; }
   const key = ansKey(p, q);
   const s = ui.solving[key];
-  if (s){ box.innerHTML = `<div class="prog">${s.msgs.map((m, i) => `<div class="${i < s.msgs.length - 1 ? "done" : ""}">${i < s.msgs.length - 1 ? "✓" : '<span class="spin"></span>'} ${esc(m)}</div>`).join("")}<div class="note">The answer appears below while it is being written.</div></div><div id="liveAns">${liveHTML(s)}</div>`; return; }
+  if (s){ box.innerHTML = `<div class="prog">${s.msgs.map((m, i) => `<div class="${i < s.msgs.length - 1 ? "done" : ""}">${i < s.msgs.length - 1 ? "✓" : '<span class="spin"></span>'} ${esc(m)}</div>`).join("")}<div class="note">${window.ZAI && ZAI.cfg && !ZAI.live() ? `${esc(ZAI.LIST[ZAI.cfg().provider].name)} shows its answer only when it is finished. This can take a few minutes.` : "The answer appears below while it is being written."}</div></div><div id="liveAns">${liveHTML(s)}</div>`; return; }
   const a = await Store.getAns(key);
   if (curQ() !== q) return;
   if (!a){

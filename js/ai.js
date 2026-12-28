@@ -126,5 +126,7 @@ async function phoneUse(on){
   if (!on){ let bad = null; try { await api("phone", {key: null}); } catch (e) { bad = e; } await ZS.share({key: null}); if (bad) throw bad; return; }
   const key = ZL.newKey(); await ZS.share({key}); await api("phone", {key});
 }
-window.ZAI = {pullKey, PHONE, phoneUse, ONLINE, mayAsk, prepare, connect: () => api("connect"), LIST, cfg, save: x => set("zt.ai", {...cfg(), ...x}), status: () => api("status"), sample, usage: () => { const u = get("zt.usage", {}); return u.day === new Date().toLocaleDateString("en-CA") ? u : {}; }};
+// Only these two send their text while they write; Codex, Antigravity and Ollama send it when finished.
+const live = () => ["claude", "geminikey"].includes(cfg().provider);
+window.ZAI = {live, pullKey, PHONE, phoneUse, ONLINE, mayAsk, prepare, connect: () => api("connect"), LIST, cfg, save: x => set("zt.ai", {...cfg(), ...x}), status: () => api("status"), sample, usage: () => { const u = get("zt.usage", {}); return u.day === new Date().toLocaleDateString("en-CA") ? u : {}; }};
 })();
