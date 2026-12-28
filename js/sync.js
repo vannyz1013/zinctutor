@@ -3,7 +3,7 @@
    Merging into a tool's data happens only before that tool starts: a tool that is already open keeps its data in memory. */
 (() => {
 "use strict";
-const CFG = {url: "", key: ""}; // the public (publishable) key only
+const CFG = {url: "https://bccnjahtmrrhcaahglgc.supabase.co", key: "sb_publishable_AX7GS5vnQiAJxPyLrhDjWw_yG5BiNy3"}; // the public (publishable) key only
 const NAMES = {slides: "zinctutor-slides", papers: "zinctutor-papers", practice: "zinctutor-practice"}, SHORT = Object.fromEntries(Object.entries(NAMES).map(([a, b]) => [b, a]));
 const ls = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }};
 
