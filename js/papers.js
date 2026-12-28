@@ -998,7 +998,7 @@ function mineHTML(q, a, key){
   const m = a.mine, busy = ui.marking === key;
   return `<div class="mine"><div class="ch-t">Check my working</div>
     ${m ? `<div class="mine-s"><b>${m.got} of ${m.full}</b> marks${m.guess ? ' <span class="note">(the paper gives no marks, so this is the AI\'s own scale)</span>' : ""}</div>
-      <ol class="mine-l">${m.lines.map(l => `<li class="${l.ok ? "ok" : "no"}"><b aria-label="${l.ok ? "Right" : "Wrong"}">${l.ok ? "✓" : "✗"}</b><div class="md">${md(l.text)}${l.why ? `<div class="mine-w">${md(l.why)}</div>` : ""}</div></li>`).join("")}</ol>
+      <ol class="mine-l">${m.lines.map(l => `<li class="${l.ok ? "yes" : "wrong"}"><b aria-label="${l.ok ? "Right" : "Wrong"}">${l.ok ? "✓" : "✗"}</b><div class="md">${md(l.text)}${l.why ? `<div class="mine-w">${md(l.why)}</div>` : ""}</div></li>`).join("")}</ol>
       ${m.fix ? `<div class="md mine-f"><b>First mistake</b>${md(m.fix)}</div>` : ""}${m.tip ? `<div class="md">${md(m.tip)}</div>` : ""}<p class="note">Marked by AI from your photo. It can misread handwriting.</p>` : `<p>Do the question on paper, then take a photo. The AI marks each line and shows the first mistake.</p>`}
     ${AI ? AI_LIMITS && AI_LIMITS.images ? `<label class="btn${m ? "" : " pri"}${busy ? " off" : ""}">${busy ? '<span class="spin"></span> Marking…' : m ? "Check another photo" : "Add photo"}<input type="file" id="mineIn" accept="image/*" multiple hidden ${busy ? "disabled" : ""}></label>` : `<p class="note">The chosen AI can't read photos. Pick another one.</p>` : ""}</div>`;
 }
