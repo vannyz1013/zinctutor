@@ -93,3 +93,4 @@ body.papers .abody .an{border:1px solid var(--z-line);border-radius:10px;padding
   *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
 .plain [hidden],.aiswitch[hidden]{display:none!important}.plain .card p a{color:var(--z-ink)}
+html.in-claude body.tool{padding-left:0}html.in-claude body.slides{padding-left:12px}html.in-claude .webonly,html.in-claude #printBtn{display:none!important}

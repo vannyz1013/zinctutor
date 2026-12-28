@@ -122,7 +122,7 @@ const Store = {
   mode:"memory", ready:false, lib:{v:1, subjects:[], hideExample:false},
   blobs:new Map(), notes:new Map(), db:null, uid:null, assets:null, libRef:null, saveTimer:null,
   async init(){
-    const cl = window.claude;
+    const cl = window.ZC;
     if (cl && typeof cl.use === "function"){
       try {
         const [db, user, assets] = await Promise.all(["db","user","assets"].map(n => cl.use(n).catch(() => null)));
@@ -210,7 +210,7 @@ const Store = {
     let v = null;
     try {
       if (this.mode === "cloud"){ const s = await this.db.doc("data/users/" + this.uid + "/notes_" + id).get(); if (s.exists) v = s.data().md || null; }
-      else if (IDB.db) v = (await IDB.get("kv", "notes_" + id)) || null;
+      if (!v && IDB.db) v = (await IDB.get("kv", "notes_" + id)) || null;
     } catch (e) {}
     if (v) this.notes.set(id, v);
     return v;
@@ -220,7 +220,7 @@ const Store = {
     try {
       if (this.mode === "cloud") await this.db.doc("data/users/" + this.uid + "/notes_" + id).set({md: mdText, updated: Date.now()});
       else if (IDB.db) await IDB.put("kv", "notes_" + id, mdText);
-    } catch (e) { console.warn(e); }
+    } catch (e) { console.warn(e); if (this.mode === "cloud" && IDB.db) await IDB.put("kv", "notes_" + id, mdText).catch(() => {}); }
   }
 };
 function setSaveChip(state){
@@ -968,7 +968,7 @@ renderLib(); renderViewerHead(); renderStage(); renderTutor(); renderNotes(); se
 if (!new URLSearchParams(location.search).get("file")) openFile(EXAMPLE.topics[0].files[0].id);
 (async () => {
   const want = new URLSearchParams(location.search), wantId = want.get("file");
-  const cl = window.claude;
+  const cl = window.ZC;
   const capP = (cl && typeof cl.use === "function")
     ? Promise.all([cl.use("sample").catch(() => null), cl.use("downloads").catch(() => null)])
     : Promise.resolve([null, null]);

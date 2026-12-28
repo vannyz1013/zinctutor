@@ -2,6 +2,20 @@
    RM0: plan sign-in on this computer, Gemini's free key, or Ollama. There is no paid option here. */
 (() => {
 "use strict";
+/* Opened inside Claude (its app or website): Claude itself answers, with the account that is signed in there. */
+if (window.claude && typeof window.claude.use === "function"){
+  const host = window.claude; document.documentElement.classList.add("in-claude");
+  const clean = ({fast, json, ...o} = {}) => o;
+  window.ZC = {use: async n => {
+    if (n === "tts") return null; // the voice there costs usage
+    const x = await host.use(n); if (n !== "sample" || !x) return x;
+    const s = (input, o) => x(input, clean(o)); s.limits = () => x.limits();
+    s.json = async (input, o = {}) => { const r = await s(input, o); try { return ZT.parseJSON(r.text); } catch (e) { const again = await s(input + "\n\nYour last reply was not valid JSON. Reply with the JSON only.", {...o, cache: false}); return ZT.parseJSON(again.text); } };
+    return s;
+  }};
+  window.ZAI = {prepare(){}};
+  return;
+}
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
 const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 // The website reaches Claude and Codex through the ZincTutor program on the same computer. Phones use the Gemini key.
@@ -82,7 +96,7 @@ async function ready(){
 const downloads = {async save({filename, data}){ const u = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], {type:"text/plain;charset=utf-8"})), a = document.createElement("a"); a.href = u; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }};
 // The voice is the browser's own: free, no AI tokens.
 const tts = "speechSynthesis" in window ? {speak: t => new Promise(res => { const u = new SpeechSynthesisUtterance(t); u.lang = "en-GB"; u.onend = u.onerror = () => res(); speechSynthesis.cancel(); speechSynthesis.speak(u); }), stop: () => speechSynthesis.cancel()} : null;
-window.claude = {use: async n => n === "sample" ? (await ready() ? sample : null) : n === "downloads" ? downloads : n === "tts" ? tts : null};
+window.ZC = window.claude = {use: async n => n === "sample" ? (await ready() ? sample : null) : n === "downloads" ? downloads : n === "tts" ? tts : null};
 // Start the AI while the student is still typing (no tokens used).
 const prepare = () => { const c = cfg(); if (c.provider === "claude") api("prepare", {provider:"claude", model:c.claudeModel}).catch(() => {}); };
 window.ZAI = {ONLINE, mayAsk, prepare, connect: () => api("connect"), LIST, cfg, save: x => set("zt.ai", {...cfg(), ...x}), status: () => api("status"), sample, usage: () => { const u = get("zt.usage", {}); return u.day === new Date().toLocaleDateString("en-CA") ? u : {}; }};

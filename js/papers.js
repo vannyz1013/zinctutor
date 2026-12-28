@@ -977,7 +977,7 @@ async function renderAnswer(errMsg){
   if (a.explain) h += `<div class="layer simple"><div class="lh">Explained simply · AI</div><div class="md">${md(a.explain)}</div></div>`;
   if (a.alt) h += `<details class="alt"><summary>See attempt 2's working</summary><div class="md" style="margin-top:8px">${ZT.answerHTML(a.alt.parts)}</div></details>`;
   h += chatHTML(p, q, a, key);
-  h += `<div class="acts"><button class="btn" data-a="copy">Copy answer</button><button class="btn" data-a="print">Print / PDF</button><a class="btn" href="practice.html?similar=${encodeURIComponent(ansKey(p, q))}">Similar question, new numbers</a>${AI ? `<button class="btn ghost" data-a="resolve">Solve again</button>` : ""}</div>`;
+  h += `<div class="acts"><button class="btn" data-a="copy">Copy answer</button><button class="btn webonly" data-a="print">Print / PDF</button><a class="btn webonly" href="practice.html?similar=${encodeURIComponent(ansKey(p, q))}">Similar question, new numbers</a>${AI ? `<button class="btn ghost" data-a="resolve">Solve again</button>` : ""}</div>`;
   if (errMsg) h = `<div class="err">${esc(errMsg)}</div>` + h;
   box.innerHTML = h;
   const ci = $("#chatIn"); if (ci && ui.chatDraft[key]) ci.value = ui.chatDraft[key];
@@ -1328,7 +1328,7 @@ function chip(id, txt, cls){ const c = $(id); c.className = "chip " + (cls || ""
   if (!accepted()) showGate("ask");
   const wantP = new URLSearchParams(location.search), first = (findPaper(wantP.get("paper")) || {}).p || subjects().flatMap(s => s.papers)[0];
   if (first){ openPaper(first.id); const wq = first.questions.find(q => q.id === wantP.get("q")); if (wq){ ui.qid = wq.id; renderVHead(); renderStage(); renderAnswer(); } } else renderAll();
-  const cl = window.claude;
+  const cl = window.ZC;
   const [s, t] = cl && typeof cl.use === "function" ? await Promise.all([cl.use("sample").catch(() => null), cl.use("tts").catch(() => null)]) : [null, null];
   AI = s || null; TTS = t || null;
   if (AI){ try { AI_LIMITS = await AI.limits(); } catch (e) { AI_LIMITS = null; } chip("#aiChip", "AI ready", "ok"); }
