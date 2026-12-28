@@ -134,12 +134,17 @@ const GREEK = {alpha:"α",beta:"β",gamma:"γ",delta:"δ",epsilon:"ε",eta:"η",
 // Plain-typed maths in a table cell, such as "div D = rho_v".
 function plainMath(s){ s = String(s ?? ""); if (s.includes("$")) return s;
   return s.replace(/\b(div|curl|grad)\s+([A-Z])\b/g, (_, o, x) => (o === "div" ? "∇·" : o === "curl" ? "∇×" : "∇") + x).replace(/\b(alpha|beta|gamma|delta|epsilon|eta|theta|lambda|mu|rho|sigma|tau|phi|omega)_(\w+)\b/g, (_, g, x) => `$\\${g}_{${x}}$`); }
+/* Technical words stay in English. The AI is told so (RULES); this puts back the ones it still translated, in saved text too. */
+const TERMS = new Map(`传播常数=propagation constant|特性阻抗=characteristic impedance|特征阻抗=characteristic impedance|本征阻抗=intrinsic impedance|固有阻抗=intrinsic impedance|波阻抗=wave impedance|输入阻抗=input impedance|负载阻抗=load impedance|阻抗匹配=impedance matching|阻抗=impedance|导纳=admittance|电抗=reactance|电纳=susceptance|电导率=conductivity|电导=conductance|电阻率=resistivity|电阻=resistance|电感=inductance|电容率=permittivity|介电常数=permittivity|磁导率=permeability|电容器=capacitor|电容=capacitance|衰减常数=attenuation constant|衰减=attenuation|相位常数=phase constant|相位=phase|相速度=phase velocity|群速度=group velocity|幅度=amplitude|振幅=amplitude|传输线=transmission line|反射系数=reflection coefficient|透射系数=transmission coefficient|驻波比=standing wave ratio|驻波=standing wave|行波=travelling wave|入射波=incident wave|反射波=reflected wave|平面波=plane wave|电磁波=electromagnetic wave|波长=wavelength|波导=waveguide|谐振腔=resonant cavity|谐振=resonance|截止频率=cutoff frequency|角频率=angular frequency|频率=frequency|带宽=bandwidth|负载=load|短路=short circuit|开路=open circuit|无损=lossless|有损=lossy|趋肤深度=skin depth|位移电流=displacement current|传导电流=conduction current|感应电动势=induced emf|电动势=emf|磁通量密度=magnetic flux density|磁通密度=magnetic flux density|磁通量=magnetic flux|磁通=magnetic flux|电通量=electric flux|电场强度=electric field intensity|磁场强度=magnetic field intensity|电磁场=electromagnetic field|电场=electric field|磁场=magnetic field|场论=field theory|边界条件=boundary condition|散度=divergence|旋度=curl|梯度=gradient|实部=real part|虚部=imaginary part|天线=antenna|辐射方向图=radiation pattern|增益=gain|调制=modulation|解调=demodulation|信噪比=signal-to-noise ratio|误码率=bit error rate|滤波器=filter|放大器=amplifier|晶体管=transistor|微控制器=microcontroller|寄存器=register`.split("|").map(x => x.split("="))), ANY = [...TERMS.keys()].sort((a, b) => b.length - a.length).join("|");
+const T_NOTE = new RegExp(`([A-Za-z)*]) ?[（(](?:${ANY})[)）]`, "g"), T_WORD = new RegExp(ANY, "g"), HAN = "\\u4e00-\\u9fff";
+const T_GAP1 = new RegExp(`([${HAN}])\u0001`, "g"), T_GAP2 = new RegExp(`\u0002([${HAN}A-Za-z0-9@$])`, "g");
+const terms = s => !/[\u4e00-\u9fff]/.test(s) ? s : s.replace(T_NOTE, "$1").replace(T_WORD, w => "\u0001" + TERMS.get(w) + "\u0002").replace(T_GAP1, "$1 ").replace(T_GAP2, " $1").replace(/[\u0001\u0002]/g, "");
 function md(src){
   let s = String(src || ""); const math = [];
   const keep = (b, d) => { math.push([b, d]); return "@@M" + (math.length - 1) + "@@"; };
   s = s.replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/g, (_, a, b) => keep(a || b, true));
   s = s.replace(/\\\(([\s\S]+?)\\\)|(?<![\\$\w])\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\d)/g, (_, a, b) => keep(a || b, false));
-  s = units(breaks(s)).replace(/==(?=\S)([^=\n]+?)==/g, "<mark>$1</mark>");
+  s = units(terms(breaks(s))).replace(/==(?=\S)([^=\n]+?)==/g, "<mark>$1</mark>");
   let h; try { h = DOMPurify.sanitize(marked.parse(s, {breaks:false, gfm:true}), {FORBID_TAGS:["style","form","input","button","img","iframe"], FORBID_ATTR:["style"]}); } catch (e) { h = esc(s).replace(/\n/g, "<br>"); }
   return h.replace(/@@M(\d+)@@/g, (_, i) => tex(math[i][0], math[i][1]));
 }
@@ -231,7 +236,11 @@ function same(a, b){
 }
 
 /* Writing rules sent with every request, so any AI writes in the same style. */
-const RULES = `Maths rules: write ALL maths in LaTeX inside $...$ (inline) or $$...$$ (own line). For every division use \\frac{top}{bottom}, NEVER a slash. Units with negative powers, e.g. $\\mathrm{V\\,m^{-1}}$, never V/m. In JSON strings write each LaTeX backslash as two backslashes, and a line break as one \\n. Never use $ for money.`;
-const api = {partialParts, unit, blockHTML, esc, repair, parseJSON, partial, breaks, units, fracs, tex, plainMath, md, line, missing, formulas, notesHTML, notesMD, answerHTML, answerMD, number, same, RULES};
+const RULES = `Language rule for everything you write in Chinese: the student's course and exam are in English, so the sentence is Simplified Chinese but EVERY technical word stays in English: names of quantities, laws, methods, components, wave, field, circuit and maths terms, also in headings, bullets and highlighted words. Never translate such a word and never add its Chinese translation in brackets.
+Wrong: "实部 α 决定波的衰减幅度，虚部 β 决定相位变化。" Right: "Real part α 是 attenuation constant，决定 wave 的 amplitude 每米减少多少；imaginary part β 是 phase constant。"
+Wrong: "公式形式与场论类比", "传播常数", "Propagation constant（传播常数）". Right: "和 field theory 的 analogy", "propagation constant".
+Before you reply, look for technical words left in Chinese and change them to English.
+Maths rules: write ALL maths in LaTeX inside $...$ (inline) or $$...$$ (own line). For every division use \\frac{top}{bottom}, NEVER a slash. Units with negative powers, e.g. $\\mathrm{V\\,m^{-1}}$, never V/m. In JSON strings write each LaTeX backslash as two backslashes, and a line break as one \\n. Never use $ for money.`;
+const api = {terms, partialParts, unit, blockHTML, esc, repair, parseJSON, partial, breaks, units, fracs, tex, plainMath, md, line, missing, formulas, notesHTML, notesMD, answerHTML, answerMD, number, same, RULES};
 root.ZT = api; if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

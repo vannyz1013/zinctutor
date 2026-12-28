@@ -651,7 +651,7 @@ Reply with JSON only, in exactly this shape:
 - "from_slide": what this page actually says that is relevant, restated in plain words, with key phrases quoted from the page. Add nothing from outside knowledge here. If the page says nothing relevant, say so in one sentence.
 - "gap": "" when coverage is "covered" (unless told to always explain). Otherwise explain properly from your own knowledge: missing definitions, the reasoning or steps, and one short concrete example. Stay consistent with the lecture's notation, and note briefly if textbooks commonly use a different convention.
 Use Markdown inside the strings: short paragraphs, bullet lists, **bold** key terms, ==double equals== around the one or two points to remember. No headings. Keep the whole reply under 350 words.
-Language: explain in Simplified Chinese (简体中文), but keep every technical term, symbol name and quoted slide phrase in English.
+Language: write the sentences of BOTH "from_slide" and "gap" in Simplified Chinese (简体中文), never a whole part in English, but keep every technical term, symbol name and quoted slide phrase in English.
 ${ZT.RULES}`;
   try {
     const r = await SAMPLE.json(prompt, {images, modelTier:"default", fast:true, onText: x => live(id, chat.indexOf(msg), x.text)});
