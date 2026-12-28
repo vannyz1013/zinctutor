@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: data: https://generativelanguage.googleapis.com http://localhost:5290; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slides · ZincTutor</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#faf8f4">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="vendor/katex.min.css">
+<link rel="stylesheet" href="css/slides.css">
+<link rel="stylesheet" href="css/zinc.css">
+<script src="js/theme.js"></script>
+</head>
+<body class="tool slides">
+<div class="app">
+  <header class="top">
+    <div class="brand"><b>Slides</b><small>study from your lecture slides</small></div>
+    <span class="spacer"></span>
+    <div class="seg theme-seg" role="group" aria-label="Theme" id="themeSeg"><button data-action="theme" data-v="auto">Auto</button><button data-action="theme" data-v="light">Light</button><button data-action="theme" data-v="dark">Dark</button></div>
+    <button class="btn ghost" data-action="about">About &amp; disclaimer</button>
+    <span class="chip" id="aiChip"><span class="dot"></span><span id="aiText">Connecting to AI…</span></span>
+    <span class="chip" id="saveChip"><span class="dot"></span><span id="saveText">Loading your library…</span></span>
+  </header>
+
+  <div class="cols">
+    <section class="col lib-col" aria-label="Library">
+      <div class="colhead">
+        <h2>Subjects</h2><span class="spacer"></span>
+        <button class="btn" id="newSubjectBtn" data-action="new-subject"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>New subject</button>
+      </div>
+      <div class="scroll"><div class="lib" id="lib"></div></div>
+      <div class="libfoot">PDF files only. From PowerPoint or Word, use <span class="kbd">File → Export → PDF</span> first.</div>
+    </section>
+
+    <section class="col viewer-col" aria-label="Lecture viewer" id="viewerCol">
+      <div class="colhead" id="vhead"></div>
+      <div class="pstrip" id="pstrip" hidden aria-label="Pages"></div>
+      <div class="stage" id="stage"></div>
+    </section>
+    <div class="divider" id="divider" role="separator" aria-orientation="vertical" aria-label="Drag to resize the tutor panel" tabindex="0"></div>
+
+    <section class="col panel-col" aria-label="Tutor and study notes">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-tutor" aria-selected="true" data-action="tab" data-tab="tutor">AI tutor</button>
+        <button role="tab" id="tab-notes" aria-selected="false" data-action="tab" data-tab="notes">Study notes</button>
+      </div>
+      <div class="pane" id="pane-tutor">
+        <div class="tutor-tools" id="tutorTools"></div>
+        <div class="ctx" id="tutorCtx"></div>
+        <div class="scroll" id="msgScroll"><div class="msgs" id="msgs"></div></div>
+        <form class="ask" id="askForm">
+          <div class="suggest" id="suggest"></div>
+          <div class="ask-row">
+            <textarea id="askInput" rows="1" placeholder="Ask about this page…" aria-label="Your question"></textarea>
+            <button class="btn primary" id="askBtn" type="submit">Ask</button>
+          </div>
+          <div class="hint" id="askHint"></div>
+        </form>
+      </div>
+      <div class="pane" id="pane-notes" hidden>
+        <div class="notes-tools">
+          <button class="btn primary" id="genBtn" data-action="gen-notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4v6h6M20 20v-6h-6"/><path d="M20 10A8 8 0 0 0 6 6.3L4 10m16 4-2 3.7A8 8 0 0 1 4 14"/></svg><span id="genLabel">Generate study notes</span></button>
+          <button class="btn" id="dlBtn" data-action="download" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>Download .md</button>
+          <button class="btn" id="printBtn" data-action="print-notes" disabled>Print / PDF</button>
+          <button class="btn ghost" id="copyBtn" data-action="copy-notes" disabled>Copy</button>
+          <button class="btn" id="fullBtn" data-action="notes-full" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span id="fullLabel">Read full width</span></button>
+          <span class="status" id="notesStatus"></span>
+        </div>
+        <div class="scroll"><div class="notes" id="notes"></div></div>
+      </div>
+    </section>
+  </div>
+</div>
+<input type="file" id="fileInput" accept="application/pdf,.pdf" multiple hidden>
+<div id="overlayRoot"></div>
+<div id="gate" hidden role="dialog" aria-modal="true" aria-labelledby="gTitle"></div>
+
+<script src="vendor/pdf.min.js"></script>
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/purify.min.js"></script>
+<script src="vendor/katex.min.js"></script>
+<script src="js/zt.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/rail.js"></script>
+<script src="js/slides.js"></script>
+</body>
+</html>

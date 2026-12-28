@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: data: https://generativelanguage.googleapis.com http://localhost:5290; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Papers · ZincTutor</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#faf8f4">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="vendor/katex.min.css">
+<link rel="stylesheet" href="css/papers.css">
+<link rel="stylesheet" href="css/zinc.css">
+<script src="js/theme.js"></script>
+</head>
+<body class="tool papers">
+<div class="app">
+<header class="top">
+  <div class="brand">Papers</div>
+  <span class="tagline">Questions on one side, worked answers on the other. Works with or without an answer sheet.</span>
+  <span class="sp"></span>
+  <div class="seg" role="group" aria-label="Theme" id="themeSeg"><button data-a="theme" data-v="auto">Auto</button><button data-a="theme" data-v="light">Light</button><button data-a="theme" data-v="dark">Dark</button></div>
+  <button class="btn ghost" data-a="about">About &amp; disclaimer</button>
+  <span class="chip" id="aiChip"><i></i><span id="aiText">Connecting to AI…</span></span>
+  <span class="chip" id="saveChip"><i></i><span id="saveText">Loading…</span></span>
+</header>
+<div class="cols">
+  <section class="col lib-col" aria-label="Library">
+    <div class="colhead"><h2>My papers</h2><span class="sp"></span><button class="btn" data-a="new-subj">+ Subject</button></div>
+    <div class="scroll"><div class="lib" id="lib"></div></div>
+    <div class="libfoot">Add PDFs or photos (JPG, PNG) of a question paper, plus its answers if you have them. You can also drag files onto the page.</div>
+  </section>
+  <section class="col view-col" aria-label="Question paper">
+    <div class="colhead" id="vhead"><h2>Question paper</h2></div>
+    <div id="qbarWrap"></div>
+    <div class="stage" id="stage"></div>
+  </section>
+  <div class="divider" id="divider" role="separator" aria-orientation="vertical" aria-label="Drag to resize the question column" tabindex="0"></div>
+  <section class="col ans-col" aria-label="Answer">
+    <div class="colhead" id="ahead"><h2>Answer</h2></div>
+    <div class="scroll" id="ascroll"><div class="abody" id="abody"></div></div>
+  </section>
+</div>
+</div>
+<div id="gate" hidden role="dialog" aria-modal="true" aria-labelledby="gTitle"></div>
+<input type="file" id="fileIn" accept="application/pdf,.pdf,image/*" multiple hidden>
+<script src="vendor/pdf.min.js"></script>
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/purify.min.js"></script>
+<script src="vendor/katex.min.js"></script>
+<script src="js/zt.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/rail.js"></script>
+<script src="js/papers.js"></script>
+</body>
+</html>
