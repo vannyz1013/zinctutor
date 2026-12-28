@@ -974,7 +974,7 @@ if (!new URLSearchParams(location.search).get("file")) openFile(EXAMPLE.topics[0
     : Promise.resolve([null, null]);
   capP.then(async ([s, d]) => {
     SAMPLE = s; DOWNLOADS = d;
-    if (s){ try { SAMPLE_LIMITS = await s.limits(); } catch (e) { SAMPLE_LIMITS = null; } }
+    if (s){ try { SAMPLE_LIMITS = await s.limits(); } catch (e) { SAMPLE_LIMITS = null; } ZAI.prepare(); }
     setAIChip(); renderTutor(); renderNotes(); scheduleAuto();
   });
   if (window.ZS) await ZS.start("slides");

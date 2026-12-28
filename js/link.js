@@ -58,7 +58,7 @@ async function serve(key, handle, opt = {}){
   async function work(i, j){
     j.busy = true; say({t: "busy", id: i}); let r, text = "", sent = 0, timer = 0;
     const flush = () => { timer = 0; const s = text.slice(sent); if (s) say({t: "delta", id: i, at: sent, s}); sent = text.length; };
-    try { const q = JSON.parse(j.parts.join("")); j.parts = []; r = {ok: await handle(q.path, q.body, d => { text += d; if (!timer) timer = setTimeout(flush, 250); })}; }
+    try { const q = JSON.parse(j.parts.join("")); j.parts = []; r = {ok: await handle(q.path, q.body, d => { text += d; if (!timer) timer = setTimeout(flush, sent ? 250 : 0); })}; }
     catch (e) { r = {code: e.code || "ai_error", message: String(e.message || e).slice(0, 400)}; }
     clearTimeout(timer); j.out = cut(JSON.stringify(r)); j.at = Date.now(); await give(i, j);
   }
@@ -89,7 +89,7 @@ async function phone(key, opt = {}){
       if (o.t === "result"){ got[o.i] = o.s; if (Array.from({length: o.n}, (x, i) => got[i]).every(x => x !== undefined)) reply = JSON.parse(got.join("")); }
       if (reply || resend) wake();
     });
-    const push = async list => { for (const i of list){ await l.send({t: "ask", id, i, n: parts.length, s: parts[i]}); if (list.length > 1) await wait(120); } };
+    const push = async list => { for (const i of list){ await l.send({t: "ask", id, i, n: parts.length, s: parts[i]}); if (list.length > 1) await wait(40); } };
     try {
       let quiet = 0; resend = parts.map((x, i) => i);
       while (!reply){

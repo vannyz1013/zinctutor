@@ -59,6 +59,7 @@ body.slides .notes:has(.nz){background:#fbfaf6}
 .nz-toc{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px}.nz-toc a{color:#1c3fb0}
 .nz-idea{color:#59606e;margin:0 0 10px}
 .nz-b{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;margin:0 0 12px}.nz-c>h3:first-child{margin-top:0}
+a.nz-p{text-decoration:none}
 .nz-p{font-family:inherit;font-weight:600;font-size:12.5px;line-height:1;color:#8a5a00;background:#fff0c2;border:1px solid #e0a800;border-radius:6px;padding:4px 6px;cursor:pointer;white-space:nowrap}
 .nz ul{margin:0;padding-left:18px;list-style:"*  "}.nz li{margin:3px 0}
 .nz-f{background:#fff;border:1px solid #b7c6e4;border-radius:8px;padding:10px 14px;position:relative;break-inside:avoid}

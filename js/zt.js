@@ -43,6 +43,19 @@ function partial(raw, key){
   if (raw[i] !== '"'){ const d = [...s.matchAll(/(?<!\\)\$\$?/g)]; if (d.length % 2) s = s.slice(0, d.at(-1).index); }
   return s;
 }
+/* The finished steps of an answer that is still being written: cut after the last complete item, then close what is open. */
+function partialParts(raw){
+  const at = raw.search(/"parts"\s*:\s*\[/); if (at < 0) return [];
+  const from = raw.indexOf("[", at), stack = []; let end = 0, close = "";
+  for (let i = from; i < raw.length; i++){
+    const c = raw[i];
+    if (c === '"'){ for (i++; i < raw.length && raw[i] !== '"'; i++) if (raw[i] === "\\") i++; continue; }
+    if (c === "[" || c === "{") stack.push(c === "[" ? "]" : "}");
+    else if (c === "]" || c === "}"){ stack.pop(); end = i + 1; close = [...stack].reverse().join(""); if (!stack.length) break; }
+  }
+  if (!end) return [];
+  try { const r = parseJSON('{"parts":' + raw.slice(from, end) + close + "}"); return arr(r.parts).filter(p => p && typeof p === "object"); } catch (e) { return []; }
+}
 // A literal backslash-n left in the text is a line break, unless it starts a LaTeX command such as \nabla.
 const breaks = s => s.replace(/\\n(?!(?:abla|u|eq|e|eg|ot|otin|i|mid|onumber|olimits|ewline|exists)(?![a-zA-Z]))/g, "\n");
 
@@ -193,9 +206,10 @@ function notesMD(n){
 }
 
 /* ---------- Answers, in the user's style ---------- */
-function answerHTML(parts){
+const withTag = (h, t) => !t ? h : /<\/p>\s*$/.test(h) ? h.replace(/<\/p>\s*$/, " " + t + "</p>") : h + " " + t;
+function answerHTML(parts, tag){ // tag(step) may add the lecture page a step comes from
   return `<div class="an">${arr(parts).map(p => `<section class="an-part">${p.question || p.label ? `<div class="an-q">${p.label ? `<b>${esc(p.label)}</b> ` : ""}${line(p.question)}${p.marks ? ` <span class="an-mk">(${esc(p.marks)} marks)</span>` : ""}</div>` : ""}
-    <div class="an-w">${arr(p.steps).map(s => `<div class="an-s">${md(typeof s === "string" ? s : s.text)}</div>${s && s.why ? `<div class="an-why">${line(s.why)}</div>` : ""}`).join("")}${p.table && arr(p.table.rows).length ? tableHTML(p.table, "an-t") : ""}</div>
+    <div class="an-w">${arr(p.steps).map(s => `<div class="an-s">${withTag(md(typeof s === "string" ? s : s.text), tag && s && s.src ? tag(s) : "")}</div>${s && s.why ? `<div class="an-why">${line(s.why)}</div>` : ""}`).join("")}${p.table && arr(p.table.rows).length ? tableHTML(p.table, "an-t") : ""}</div>
     ${arr(p.final).filter(Boolean).map(f => `<div class="an-final">${line(f)}</div>`).join("")}${arr(p.star).filter(Boolean).map(s => `<div class="an-star">★ ${line(s)}</div>`).join("")}</section>`).join("")}</div>`;
 }
 function answerMD(parts){
@@ -218,6 +232,6 @@ function same(a, b){
 
 /* Writing rules sent with every request, so any AI writes in the same style. */
 const RULES = `Maths rules: write ALL maths in LaTeX inside $...$ (inline) or $$...$$ (own line). For every division use \\frac{top}{bottom}, NEVER a slash. Units with negative powers, e.g. $\\mathrm{V\\,m^{-1}}$, never V/m. In JSON strings write each LaTeX backslash as two backslashes, and a line break as one \\n. Never use $ for money.`;
-const api = {unit, blockHTML, esc, repair, parseJSON, partial, breaks, units, fracs, tex, plainMath, md, line, missing, formulas, notesHTML, notesMD, answerHTML, answerMD, number, same, RULES};
+const api = {partialParts, unit, blockHTML, esc, repair, parseJSON, partial, breaks, units, fracs, tex, plainMath, md, line, missing, formulas, notesHTML, notesMD, answerHTML, answerMD, number, same, RULES};
 root.ZT = api; if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

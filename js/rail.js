@@ -7,8 +7,16 @@ const nav = document.createElement("nav"); nav.className = "rail"; nav.setAttrib
 nav.innerHTML = `<a class="rail-logo" href="index.html" aria-label="ZincTutor home"><img src="favicon.svg" alt="" width="40" height="40"></a>` + [["index","home","Home"],["slides","slides","Slides"],["papers","papers","Papers"],["practice","practice","Practice"],["settings","settings","Settings"]]
   .map(([f, i, n]) => `<a class="rail-link" href="${f}.html"${here === f + ".html" ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[i]}</svg><span>${n}</span></a>`).join("");
 document.body.prepend(nav);
-if (ZAI.ONLINE && navigator.serviceWorker) navigator.serviceWorker.register("sw.js").catch(() => {});
 let bar = null;
+if (ZAI.ONLINE && navigator.serviceWorker){
+  // Pages open from the saved copy at once; a new version is fetched behind them and offered here.
+  const had = !!navigator.serviceWorker.controller; let told = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!had || told) return; told = true;
+    const n = document.createElement("div"); n.className = "newer"; n.setAttribute("role", "status"); n.innerHTML = "<span>ZincTutor was updated.</span><button>Load it</button>"; n.querySelector("button").onclick = () => location.reload(); document.body.append(n);
+  });
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
 if (window.ZS) ZS.watch(s => {
   if (s.kind !== "newer"){ if (bar) bar.remove(); bar = null; return; }
   if (bar) return;
