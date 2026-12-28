@@ -52,5 +52,7 @@ async function unpack(text){
   for (const n of DBS) for (const s of ["kv", "blobs"]) for (const [k, v] of (d.db[n] || {})[s] || []) if (s === "blobs" && !/^data:[^,]*,/.test(v)) throw new Error("The backup file is damaged."); else ready.push([n, s, k, s === "blobs" ? await (await fetch(v)).blob() : v]);
   for (const n of DBS) for (const s of ["kv", "blobs"]){ const t = (await db(n)).transaction(s, "readwrite"), o = t.objectStore(s); o.clear(); for (const r of ready) if (r[0] === n && r[1] === s) o.put(r[3], r[2]); await new Promise((res, rej) => { t.oncomplete = res; t.onerror = () => rej(t.error); }); }
 }
-window.ZD = {get, put, all, lectures, papers, topicMap, cardsOf, schedule, pack, unpack, S, P, X, DAY};
+/* A file saved on another device is fetched the first time it is needed. */
+const file = async (n, k) => await get(n, "blobs", k) || (window.ZS ? ZS.blob(n.slice(10), k) : null);
+window.ZD = {file, get, put, all, lectures, papers, topicMap, cardsOf, schedule, pack, unpack, S, P, X, DAY};
 })();

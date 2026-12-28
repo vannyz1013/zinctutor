@@ -172,7 +172,7 @@ const Store = {
       for (const u of [rec.asset.url, "/_blob/" + rec.asset.id]){
         try { const r = await fetch(u); if (r.ok){ b = await r.blob(); break; } } catch (e) {}
       }
-    } else if (rec.local){ try { b = await IDB.get("blobs", rec.id); } catch (e) {} }
+    } else if (rec.local){ try { b = await IDB.get("blobs", rec.id); } catch (e) {} if (!b && window.ZS) b = await ZS.blob("slides", rec.id); }
     if (b) this.blobs.set(rec.id, b);
     return b;
   },
@@ -229,7 +229,7 @@ function setSaveChip(state){
   if (state === "err"){ chip.classList.add("err"); t.textContent = "Couldn't save the last change"; return; }
   if (!Store.ready){ t.textContent = "Loading your library…"; return; }
   if (Store.mode === "cloud"){ chip.classList.add("cloud"); t.textContent = "Saved to your account"; }
-  else if (Store.mode === "local"){ chip.classList.add("local"); t.textContent = "Saved in this browser"; }
+  else if (Store.mode === "local"){ chip.classList.add("local"); t.textContent = window.ZS && ZS.signedIn() ? "Saved · syncs to your account" : "Saved in this browser"; }
   else { chip.classList.add("err"); t.textContent = "Not saved — resets when you reload"; }
 }
 
@@ -977,6 +977,7 @@ if (!new URLSearchParams(location.search).get("file")) openFile(EXAMPLE.topics[0
     if (s){ try { SAMPLE_LIMITS = await s.limits(); } catch (e) { SAMPLE_LIMITS = null; } }
     setAIChip(); renderTutor(); renderNotes(); scheduleAuto();
   });
+  if (window.ZS) await ZS.start("slides");
   await Store.init();
   if (Store.lib.hideExample && ui.fileId === EXAMPLE.topics[0].files[0].id){ ui.fileId = null; ui.doc = null; ui.docFor = null; renderViewerHead(); renderStage(); renderTutor(); renderNotes(); }
   renderLib();

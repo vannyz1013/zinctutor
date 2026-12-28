@@ -11,6 +11,7 @@ function draw(){
     return `<label class="prov"><input type="radio" name="ai" value="${k}"${c.provider === k ? " checked" : ""}><span><b>${x.name}</b><small>${x.how}</small>${s && s.usage ? `<small>${esc(s.usage)}</small>` : ""}</span><span class="pill ${cls}">${t}</span></label>`; };
   const opts = (list, v) => list.map(x => `<option value="${esc(x[0])}"${x[0] === v ? " selected" : ""}>${esc(x[1])}</option>`).join("");
   main.innerHTML = `<header class="ph"><h1>Settings</h1></header>
+  ${ZS.on ? `<section class="card" id="acc"></section>` : ""}
   <section class="card"><h2>Which AI answers</h2>${ZAI.ONLINE && off ? `<p>To use Claude, Codex or your Google plan here, open “Start ZincTutor” on this computer, then connect. On a phone, use the Gemini free key.</p><div class="inline"><button class="btn" id="conn">Connect this computer</button></div>` : off ? `<p class="msg warn">${esc(off)}</p>` : ""}<div class="provs">${Object.keys(ZAI.LIST).map(row).join("")}</div>
     <div class="fields"><label>Claude model<select id="cm">${opts([["haiku","Haiku (light on your limit)"],["sonnet","Sonnet (recommended)"],["opus","Opus (heavy on your limit)"]], c.claudeModel)}</select></label>
     ${st && st.ollama.models.length ? `<label>Ollama model<select id="om">${opts(st.ollama.models.map(m => [m, m]), c.ollamaModel)}</select></label>` : ""}</div>
@@ -20,7 +21,8 @@ function draw(){
     ${models ? `<div class="fields"><label>Gemini model<select id="gm">${opts(models.map(m => [m, m]), c.geminiModel)}</select></label></div>` : ""}
     <p class="msg warn">On the free tier, Google may use what you send to improve its products. Don't send private files with this option.</p></section>
   <section class="card"><h2>Used today</h2>${Object.keys(ZAI.LIST).some(k => u[k]) ? `<ul class="rows">${Object.keys(ZAI.LIST).filter(k => u[k]).map(k => `<li><b>${ZAI.LIST[k].name}</b><span>${u[k].n} request${u[k].n === 1 ? "" : "s"}</span><span>${u[k].tokens.toLocaleString("en")} tokens</span></li>`).join("")}</ul>` : `<p class="muted">Nothing yet today.</p>`}</section>
-  <section class="card"><h2>Backup</h2><p>Your files, notes and answers are saved only in this browser. Download a backup before clearing browser data. Restore it on another phone or computer to continue there.</p><div class="inline"><button class="btn" id="bk">Download backup</button><button class="btn" id="rs">Restore a backup</button><input type="file" id="rf" accept=".json" hidden></div><div id="rc"></div></section>`;
+  <section class="card"><h2>Backup</h2><p>Download everything saved in this browser as one file. Do this before clearing browser data if you are not signed in. Restore it on another phone or computer to continue there.</p><div class="inline"><button class="btn" id="bk">Download backup</button><button class="btn" id="rs">Restore a backup</button><input type="file" id="rf" accept=".json" hidden></div><div id="rc"></div></section>`;
+  if (typeof account === "function") account();
 }
 async function check(){ if (ZAI.ONLINE && await ZAI.mayAsk() !== "granted"){ off = "not connected"; return draw(); } try { st = await ZAI.status(); off = ""; } catch (e) { off = e.message; } draw(); }
 async function listModels(key){ const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {headers: {"x-goog-api-key": key}}); if (!r.ok) throw new Error(r.status === 400 || r.status === 403 ? "Google didn't accept this key." : "Google answered with error " + r.status + "."); const d = await r.json(); return ["gemini-flash-latest", ...(d.models || []).filter(m => (m.supportedGenerationMethods || []).includes("generateContent") && /flash/.test(m.name) && !/image|tts|audio|live/.test(m.name)).map(m => m.name.replace("models/", "")).filter(m => m !== "gemini-flash-latest")]; }
@@ -42,5 +44,28 @@ main.addEventListener("click", async e => {
   if (id === "rno"){ pending = null; $("#rc").innerHTML = ""; }
   if (id === "rgo"){ try { await ZD.unpack(pending); toast("Backup restored."); $("#rc").innerHTML = ""; } catch (x) { toast("Nothing was changed: " + x.message); } }
 });
-draw(); check();
+const ago = t => t ? new Date(t).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"}) : "";
+const label = x => ({library: "Library", cards: "Card progress", similar: "Similar questions", mocks: "Mock results"})[x.key] || (x.key.startsWith("notes_") ? "Study notes" : x.key.startsWith("a:") ? "An answer" : "Chat");
+let kept = [];
+async function account(){
+  const el = $("#acc"); if (!el) return; const s = ZS.state, who = s.email ? `Signed in as <b>${esc(s.email)}</b>.` : "";
+  if (s.kind === "ok" || s.kind === "newer") kept = await ZS.kept().catch(() => []);
+  const out = `<button class="btn" id="zout">Sign out</button>`;
+  const body = s.kind === "out" ? `<p>Sign in to use the same slides, notes, papers and answers on your phone and computer. Without it, everything stays in this browser.</p><div class="inline"><button class="btn pri" id="zin">Sign in with Google</button></div><p class="muted">Your files, notes and answers are then also stored in ZincTutor's private cloud, where only your account can open them. AI keys are never synced.</p>`
+    : s.kind === "other" ? `<p>${who}</p><p class="msg warn">This browser holds another account's work. To use this account here, the work in this browser must be cleared first. Anything the other account hasn't synced is lost, so download a backup below if you are not sure.</p><div class="inline"><button class="btn danger" id="zrep">Clear this browser and load my account</button>${out}</div>`
+    : `<p>${who} ${{busy: "Syncing…", wait: "Connecting…", ok: `Synced at ${ago(s.at)}.`, newer: "Your other device has newer work. Close or reload the open tools to load it.", full: "The cloud space is full. New work is safe in this browser but isn't synced.", err: "Not synced yet: " + esc(s.text || "")}[s.kind]}</p>${s.note ? `<p class="msg warn">${esc(s.note)}</p>` : ""}<div class="inline"><button class="btn" id="znow"${s.kind === "busy" ? " disabled" : ""}>Sync now</button>${out}</div>`;
+  el.innerHTML = `<h2>Account and sync</h2>${body}${kept.length && s.kind !== "out" ? `<details class="mk"><summary>Older copies (${kept.length})</summary><p class="muted">Two devices changed the same notes or answer. The other version is kept here.</p><ul class="rows">${kept.slice(0, 20).map((x, i) => `<li><b>${label(x)}</b><span>${new Date(x.at).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"})}</span><button class="btn" data-kept="${i}">Use this one</button></li>`).join("")}</ul></details>` : ""}`;
+}
+main.addEventListener("click", async e => {
+  const id = e.target.id, k = e.target.dataset.kept;
+  try {
+    if (id === "zin"){ e.target.disabled = true; await ZS.signIn(); }
+    if (id === "zout") await ZS.signOut();
+    if (id === "znow") await ZS.run();
+    if (id === "zrep"){ e.target.disabled = true; await ZS.replaceHere(); }
+    if (k){ await ZS.useKept(kept[+k]); toast("Done. The version it replaced is kept too."); account(); }
+  } catch (x) { toast(x.message); account(); }
+});
+draw(); check(); ZS.watch(account);
+ZS.finish().catch(x => toast(x.message)).then(() => ZS.start(null));
 })();

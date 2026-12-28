@@ -7,6 +7,12 @@ const nav = document.createElement("nav"); nav.className = "rail"; nav.setAttrib
 nav.innerHTML = `<a class="rail-logo" href="index.html" aria-label="ZincTutor home"><img src="favicon.svg" alt="" width="40" height="40"></a>` + [["index","home","Home"],["slides","slides","Slides"],["papers","papers","Papers"],["practice","practice","Practice"],["settings","settings","Settings"]]
   .map(([f, i, n]) => `<a class="rail-link" href="${f}.html"${here === f + ".html" ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[i]}</svg><span>${n}</span></a>`).join("");
 document.body.prepend(nav);
+let bar = null;
+if (window.ZS) ZS.watch(s => {
+  if (s.kind !== "newer"){ if (bar) bar.remove(); bar = null; return; }
+  if (bar) return;
+  bar = document.createElement("div"); bar.className = "newer"; bar.setAttribute("role", "status"); bar.innerHTML = "<span>Your other device has newer work.</span><button>Load it</button>"; bar.querySelector("button").onclick = () => location.reload(); document.body.append(bar);
+});
 const chip = document.getElementById("aiChip");
 if (chip){
   const s = document.createElement("select"); s.className = "aiswitch"; s.title = "Choose which AI answers"; s.setAttribute("aria-label", "Choose which AI answers");

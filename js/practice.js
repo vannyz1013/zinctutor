@@ -2,6 +2,7 @@
 "use strict";
 const {esc} = ZT, main = document.getElementById("main"), $ = s => document.querySelector(s);
 const toast = m => { const t = $("#toast"); t.textContent = m; t.className = "on"; setTimeout(() => t.className = "", 5000); };
+await ZS.start("practice");
 const [L, P] = await Promise.all([ZD.lectures(), ZD.papers()]);
 let st = await ZD.get(ZD.X, "kv", "cards") || {}, sims = await ZD.get(ZD.X, "kv", "similar") || [], marks = await ZD.get(ZD.X, "kv", "mocks") || [];
 const all = L.flatMap(ZD.cardsOf), params = new URLSearchParams(location.search);
@@ -44,9 +45,9 @@ function time(){ clearInterval(tick); const f = () => { const c = $("#clock"); i
 async function showPages(){
   const box = $("#mkpages"), f = exam.p.paper.q;
   try {
-    if (f.kind !== "pdf"){ for (let i = 0; i < f.pages; i++){ const b = await ZD.get(ZD.P, "blobs", f.id + "#" + i); if (b){ const im = new Image(); im.src = URL.createObjectURL(b); im.alt = "Page " + (i + 1); box.append(im); } } return; }
+    if (f.kind !== "pdf"){ for (let i = 0; i < f.pages; i++){ const b = await ZD.file(ZD.P, f.id + "#" + i); if (b){ const im = new Image(); im.src = URL.createObjectURL(b); im.alt = "Page " + (i + 1); box.append(im); } } return; }
     pdfjsLib.GlobalWorkerOptions.workerSrc = "vendor/pdf.worker.min.js";
-    const d = await pdfjsLib.getDocument({data: new Uint8Array(await (await ZD.get(ZD.P, "blobs", f.id)).arrayBuffer()), isEvalSupported: false}).promise;
+    const d = await pdfjsLib.getDocument({data: new Uint8Array(await (await ZD.file(ZD.P, f.id)).arrayBuffer()), isEvalSupported: false}).promise;
     for (let n = 1; n <= d.numPages && box.isConnected; n++){ const pg = await d.getPage(n), v = pg.getViewport({scale: 1.6}), c = document.createElement("canvas"); c.width = v.width; c.height = v.height; box.append(c); await pg.render({canvasContext: c.getContext("2d"), viewport: v}).promise; }
   } catch (e) { box.innerHTML = `<p class="msg warn">Couldn't show the paper. Open it in Papers.</p>`; }
 }
