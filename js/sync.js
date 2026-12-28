@@ -179,7 +179,8 @@ async function blob(db, k){
 /* A page calls this before it reads its data. It waits a little for newer work from other devices, never long. */
 async function start(db, ms = 5000){
   mine = db;
-  if (signedIn()) await Promise.race([run(), new Promise(r => setTimeout(r, ms))]);
+  if (signedIn() && navigator.onLine === false) tell({kind: "err", text: "Offline. It will sync when you're back online."});
+  else if (signedIn()) await Promise.race([run(), new Promise(r => setTimeout(r, ms))]);
   started = true;
   if (db && navigator.locks) await new Promise(res => navigator.locks.request("zt-" + db, {mode: "shared"}, () => { res(); return new Promise(() => {}); }).catch(res));
 }

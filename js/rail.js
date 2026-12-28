@@ -7,6 +7,7 @@ const nav = document.createElement("nav"); nav.className = "rail"; nav.setAttrib
 nav.innerHTML = `<a class="rail-logo" href="index.html" aria-label="ZincTutor home"><img src="favicon.svg" alt="" width="40" height="40"></a>` + [["index","home","Home"],["slides","slides","Slides"],["papers","papers","Papers"],["practice","practice","Practice"],["settings","settings","Settings"]]
   .map(([f, i, n]) => `<a class="rail-link" href="${f}.html"${here === f + ".html" ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[i]}</svg><span>${n}</span></a>`).join("");
 document.body.prepend(nav);
+if (ZAI.ONLINE && navigator.serviceWorker) navigator.serviceWorker.register("sw.js").catch(() => {});
 let bar = null;
 if (window.ZS) ZS.watch(s => {
   if (s.kind !== "newer"){ if (bar) bar.remove(); bar = null; return; }
