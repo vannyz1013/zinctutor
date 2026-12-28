@@ -141,7 +141,7 @@ async function connectAccount(cl){
 }
 
 /* ---------- State ---------- */
-const ui = {keepChat:{}, chatDraft:{}, chatBusy:{}, voiceOn:false, zoom:1, keepScroll:false, paperId:null, qid:null, side:"paper", whole:false, adding:null, confirm:null, busy:{}, editQ:null, solving:{}, anim:{}, player:null, animErr:null};
+const ui = {steps:{}, keepChat:{}, chatDraft:{}, chatBusy:{}, voiceOn:false, zoom:1, keepScroll:false, paperId:null, qid:null, side:"paper", whole:false, adding:null, confirm:null, busy:{}, editQ:null, solving:{}, anim:{}, player:null, animErr:null};
 const docs = {}, texts = {};
 let AI, AI_LIMITS = null, TTS = null;
 const subjects = () => Store.lib.subjects;
@@ -506,14 +506,16 @@ Reply with JSON only: {"same":[true | false | null, ...]} with ${ask.length} ite
   return {status: rows.some(r => r.ok === false) ? "disagree" : rows.every(r => r.ok) ? "twice" : "unsure", rows};
 }
 const UNSURE = "The final answers are worded differently and could not be compared, so read both yourself.";
+// Redrawn only when something changed, so a button is never replaced under the finger.
+function drawLive(el, s){ const h = liveHTML(s); if (s.drawn !== h || !el.firstChild){ s.drawn = h; el.innerHTML = h; } }
 async function solve(p, q){
   const key = ansKey(p, q);
   if (!AI || ui.solving[key]) return;
-  const steps = ui.solving[key] = {msgs: ["Reading the question and your slides…"], live: []};
+  const steps = ui.solving[key] = {msgs: ["Reading the question and your slides…"], live: [], key}; delete ui.steps[key];
   renderAnswer();
   const say = m => { steps.msgs.push(m); if (ui.qid === q.id) renderAnswer(); };
   let liveT = 0;
-  const live = x => { if (Date.now() - liveT < 400) return; liveT = Date.now(); steps.live = ZT.partialParts(x.text); steps.read = ZT.partial(x.text, "read") || ""; const el = $("#liveAns"); if (el && ui.qid === q.id && ui.paperId === p.id) el.innerHTML = liveHTML(steps); };
+  const live = x => { if (Date.now() - liveT < 400) return; liveT = Date.now(); steps.live = ZT.partialParts(x.text); steps.read = ZT.partial(x.text, "read") || ""; const el = $("#liveAns"); if (el && ui.qid === q.id && ui.paperId === p.id) drawLive(el, steps); };
   try {
     const ctx = await readyContext(p, q);
     let out;
@@ -536,7 +538,15 @@ async function solve(p, q){
   delete ui.solving[key];
   if (ui.qid === q.id && ui.paperId === p.id) renderAnswer(); markDots();
 }
-const liveHTML = s => (s.read ? `<div class="read"><b>What I read from the question:</b> <span class="md">${md1(s.read)}</span></div>` : "") + (s.live.length ? `<div class="layer main ai"><div class="lh">Worked answer · AI · not checked yet</div>${ZT.answerHTML(s.live)}</div>` : "");
+/* One step at a time: the answer opens piece by piece, with a hint first. It is already here, so this asks no AI. */
+const oneByOne = () => { try { return localStorage.getItem("zt.steps") !== "all"; } catch (e) { return true; } };
+const openTo = key => ui.steps[key] || (ui.steps[key] = {n: 0, hint: false, all: false});
+function stepsHTML(key, parts, tag, writing){
+  const o = openTo(key), c = ZT.cut(parts, o.n), x = c.next;
+  const hint = x && (x.why || (x.src && x.src.f)) ? (o.hint ? `<div class="hint md"><b>Hint:</b> ${x.why ? md1(x.why) : "the formula is on this slide."} ${x.src && x.src.f && tag ? tag({src: x.src}) : ""}</div>` : `<button class="btn" data-a="st-hint">Hint</button>`) : "";
+  return ZT.answerHTML(c.parts, tag) + `<div class="stepper">${x ? `${hint}<button class="btn pri" data-a="st-next">${o.n ? x.kind === "final" ? "Show the result" : "Next step" : "Show the first step"}</button>` : writing ? `<span class="note"><span class="spin"></span> Writing the next step…</span>` : ""}${writing ? "" : `<button class="btn ghost" data-a="st-all">Show everything</button><span class="note">${o.n} of ${c.total}</span>`}</div>`;
+}
+const liveHTML = s => (s.read ? `<div class="read"><b>What I read from the question:</b> <span class="md">${md1(s.read)}</span></div>` : "") + (s.live.length ? `<div class="layer main ai"><div class="lh">Worked answer · AI · not checked yet</div>${oneByOne() ? stepsHTML(s.key, s.live, null, true) : ZT.answerHTML(s.live)}</div>` : "");
 /* Attempt 1 sees the student's lecture pages and is the one shown. */
 const firstTry = async (ctx, opt) => { const images = [...(ctx.images || []), ...(ctx.lecImages || [])]; return sources(clean(await AI.json(solvePrompt({...ctx, imgNote: ctx.imgNote + (ctx.lecNote || "")}, 1), {images: images.length ? images : undefined, modelTier: "complex", ...opt})), ctx.lec); };
 /* Attempt 1 is quick and appears while it is written. Attempt 2 thinks fully, without the lecture pages, so it stays an independent check.
@@ -999,6 +1009,13 @@ async function renderAnswer(errMsg){
     : a.mode === "disagree" ? `<b>The two attempts disagree</b>, so treat this with caution. Roughly <b>${r}%</b> chance this answer is wrong. Check it yourself or ask your lecturer.`
     : `Roughly <b>${r}%</b> chance something here is wrong. ${r >= 10 ? "Check it yourself before relying on it." : "Still worth a quick check."}`;
   let h = ui.player && ui.player.key === key ? `<div id="player"></div>` : "";
+  if (oneByOne() && !openTo(key).all){
+    if (ZT.cut(a.parts, openTo(key).n).next){
+      box.innerHTML = `${errMsg ? `<div class="err">${esc(errMsg)}</div>` : ""}<div class="srcrow"><span class="src ${cls}">${lab}</span></div>${a.read ? `<div class="read"><b>What I read from the question:</b> <span class="md">${md1(a.read)}</span></div>` : ""}
+        <div class="layer main${a.mode === "scheme" ? "" : " ai"}"><div class="lh">Try each step yourself, then open it</div>${stepsHTML(key, a.parts, stepTag(a))}</div>${mineHTML(q, a, key)}`; return;
+    }
+    openTo(key).all = true;
+  }
   h += `<div class="srcrow"><span class="src ${cls}">${lab}</span>${a.noScheme ? '<span class="note">Your answers didn\'t cover this question.</span>' : ""}</div>${p.s && !a.noScheme && !a.sheet && ["twice","once","disagree"].includes(a.mode) ? `<div class="cant">This was solved before you added your answers, so it did not use them. Press <b>Solve again</b> below.</div>` : ""}
 
     <div class="risk"><div class="bar" aria-hidden="true"><b style="width:${Math.max(3, r)}%;background:${col}"></b></div><p>${riskLine}</p>${a.riskReason ? `<small>Main risk: ${esc(a.riskReason)}</small>` : ""}${a.onceWhy ? `<small>${esc(a.onceWhy)}</small>` : ""}${a.missed > 0 ? `<small>${a.missed} page(s) couldn't be sent as images, so the AI read their text only.</small>` : ""}</div>`;
@@ -1020,7 +1037,7 @@ async function renderAnswer(errMsg){
   if (a.alt) h += `<details class="alt"><summary>See attempt 2's working</summary><div class="md" style="margin-top:8px">${ZT.answerHTML(a.alt.parts)}</div></details>`;
   h += mineHTML(q, a, key);
   h += chatHTML(p, q, a, key);
-  h += `<div class="acts"><button class="btn" data-a="copy">Copy answer</button><button class="btn webonly" data-a="print">Print / PDF</button><a class="btn webonly" href="practice.html?similar=${encodeURIComponent(ansKey(p, q))}">Similar question, new numbers</a>${AI ? `<button class="btn ghost" data-a="resolve">Solve again</button>` : ""}</div>`;
+  h += `<div class="acts"><button class="btn" data-a="copy">Copy answer</button><button class="btn webonly" data-a="print">Print / PDF</button><a class="btn webonly" href="practice.html?similar=${encodeURIComponent(ansKey(p, q))}">Similar question</a><button class="btn webonly" data-a="st-again">${oneByOne() ? "Hide the steps again" : "One step at a time"}</button>${oneByOne() ? `<button class="btn ghost webonly" data-a="st-always">Always show everything</button>` : ""}${AI ? `<button class="btn ghost" data-a="resolve">Solve again</button>` : ""}</div>`;
   if (errMsg) h = `<div class="err">${esc(errMsg)}</div>` + h;
   box.innerHTML = h;
   const ci = $("#chatIn"); if (ci && ui.chatDraft[key]) ci.value = ui.chatDraft[key];
@@ -1066,9 +1083,9 @@ Rules:
 - Read the photo line by line and copy what the student really wrote, mistakes included. If a line can't be read, say so in "why" and don't guess.
 - Accept any correct method, not only the one above. After a wrong number, give method marks when the later steps are right for that number.
 - Recalculate each number yourself before you call it right or wrong. A missing unit or a missing final statement costs marks only if an examiner would take them.
-Reply with JSON only: {"readable": bool, "lines": [{"text": str, "ok": bool, "why": str}], "got": number, "full": number, "fix": str, "tip": str}
+Reply with JSON only: {"readable": bool, "lines": [{"text": str, "ok": bool, "why": str}], "got": number, "full": number, "cause": "formula" | "algebra" | "sign" | "unit" | "reading" | "incomplete" | "", "fix": str, "tip": str}
 - "why": empty for a right line; for a wrong one, one or two short sentences.
-- "fix": the FIRST mistake and the correct line, or "" if there is none. "tip": one sentence on what to practise.
+- "cause": what kind of mistake the first one is: formula = wrong formula or method, algebra = algebra or calculator slip, sign = sign or direction, unit = missing or wrong unit, reading = misread the question, incomplete = missing step or statement. "" if there is none.\n- "fix": the FIRST mistake and the correct line, or "" if there is none. "tip": one sentence on what to practise.
 Language of why, fix and tip: Simplified Chinese (简体中文) with technical terms and symbols in English.
 ${ZT.RULES}`, {images: [...pages, ...shots], modelTier: "default", cache: false});
     const lines = (Array.isArray(r.lines) ? r.lines : []).filter(l => l && l.text).slice(0, 60).map(l => ({text: String(l.text), ok: l.ok === true, why: String(l.why || "")}));
@@ -1076,6 +1093,7 @@ ${ZT.RULES}`, {images: [...pages, ...shots], modelTier: "default", cache: false}
     const top = full || +r.full || 10, got = Math.round(Math.max(0, Math.min(top, +r.got || 0)) * 2) / 2;
     const now = await Store.getAns(key); if (!now) return; // solved again or deleted meanwhile
     now.mine = {got, full: top, guess: !full, lines, fix: String(r.fix || ""), tip: String(r.tip || ""), at: Date.now()}; await Store.putAns(key, now);
+    if (window.ZD){ const e = {id: p.id + ":" + q.id, got, full: top, cause: ZD.CAUSES[r.cause] ? r.cause : "", fix: now.mine.fix, tip: now.mine.tip, at: now.mine.at}; const l = await ZD.mistakes(x => ZD.noteMistake(x, e)), m = l.find(x => x.id === e.id); if (m) toast(m.done ? "Right again. This mistake is closed." : got < top ? "Saved to your mistakes. It comes back tomorrow." : "Right this time. It comes back once more in 5 days.", 5200); }
   } catch (e) { console.warn(e); toast(e.say ? e.message : aiErr(e).replace("get an answer", "check your working"), 6000); }
   finally { ui.marking = null; if (curQ() === q) await renderAnswer(); }
 }
@@ -1290,6 +1308,10 @@ document.addEventListener("click", e => {
     case "redetect": if (p){ ui.editQ = null; detectQuestions(p, true); } break;
     case "solve": if (p && curQ()) solve(p, curQ()); break;
     case "resolve": if (p && curQ()){ stopPlayer(); ui.player = null; const k = ansKey(p, curQ()), q0 = curQ(); Store.getAns(k).then(old => { if (old && old.chat && old.chat.length) ui.keepChat[k] = old.chat; return Store.delAns(k); }).then(() => solve(p, q0)); } break;
+    case "st-hint": case "st-next": case "st-all": case "st-again": case "st-always": { const q = curQ(); if (!p || !q) break; const key = ansKey(p, q), o = openTo(key);
+      if (a === "st-hint") o.hint = true; if (a === "st-next"){ o.n++; o.hint = false; } if (a === "st-all") o.all = true; if (a === "st-again") ui.steps[key] = {n: 0, hint: false, all: false};
+      if (a === "st-again" || a === "st-always") try { localStorage.setItem("zt.steps", a === "st-always" ? "all" : "one"); } catch (x) {}
+      const s = ui.solving[key], live = $("#liveAns"); if (s && live) drawLive(live, s); else renderAnswer(); break; }
     case "copy": copyAnswer(); break;
     case "print": window.print(); break;
     case "chat-quick": { const x = QUICK[+el.dataset.i]; if (!x || !p || !curQ()) break; if (x[2]) sendChat(p, curQ(), x[1]); else { const ci = $("#chatIn"); if (ci){ ci.value = x[1]; ui.chatDraft[ansKey(p, curQ())] = x[1]; ci.focus(); ci.setSelectionRange(ci.value.length, ci.value.length); } } break; }

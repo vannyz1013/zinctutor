@@ -39,6 +39,23 @@ function schedule(c, grade, now = Date.now()){
   return {ease, days, due: now + days * DAY};
 }
 
+/* Mistakes notebook. One entry per question: it comes back the next day, and 5 days after it was right once. Right twice = done. */
+const CAUSES = {formula: "Wrong formula or method", algebra: "Algebra or calculation", sign: "Sign or direction", unit: "Unit", reading: "Misread the question", incomplete: "Missing step or statement"};
+function gradeMistake(x, ok, now = Date.now()){ const right = ok ? (x.right || 0) + 1 : 0; return {...x, right, done: right >= 2, due: now + (ok ? 5 : 1) * DAY, times: (x.times || 0) + (ok ? 0 : 1)}; }
+/* e = {id, got, full, cause, fix, tip, at}. A right answer to a question that never went wrong is not a mistake. */
+function noteMistake(list, e, now = Date.now()){
+  const i = list.findIndex(x => x.id === e.id), ok = e.got >= e.full;
+  if (i < 0) return ok ? list : [{...gradeMistake(e, false, now)}, ...list];
+  if (ok && list[i].done) return list;
+  return list.map((x, k) => k !== i ? x : gradeMistake(ok ? x : {...x, ...e}, ok, now));
+}
+// Read and written in one go, so Papers and Practice in two tabs don't undo each other.
+async function mistakes(change){
+  const t = (await db(X)).transaction("kv", change ? "readwrite" : "readonly"), o = t.objectStore("kv"); let out;
+  const r = o.get("mistakes"); r.onsuccess = () => { out = Array.isArray(r.result) ? r.result : []; if (change){ const n = change(out); if (n !== out) o.put(out = n, "mistakes"); } };
+  return new Promise((res, rej) => { t.oncomplete = () => res(out); t.onerror = t.onabort = () => rej(t.error); });
+}
+
 /* Backup: everything except keys, as one file. */
 const b64 = b => new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = rej; f.readAsDataURL(b); });
 async function pack(){
@@ -54,5 +71,5 @@ async function unpack(text){
 }
 /* A file saved on another device is fetched the first time it is needed. */
 const file = async (n, k) => await get(n, "blobs", k) || (window.ZS ? ZS.blob(n.slice(10), k) : null);
-window.ZD = {file, get, put, all, lectures, papers, topicMap, cardsOf, schedule, pack, unpack, S, P, X, DAY};
+window.ZD = {CAUSES, gradeMistake, noteMistake, mistakes, file, get, put, all, lectures, papers, topicMap, cardsOf, schedule, pack, unpack, S, P, X, DAY};
 })();

@@ -6,6 +6,7 @@ const [L, P, cards] = await Promise.all([ZD.lectures(), ZD.papers(), ZD.get(ZD.X
 const all = L.flatMap(ZD.cardsOf), st = cards || {}, now = Date.now(), due = all.filter(c => !st[c.id] || st[c.id].due <= now).length;
 const solved = P.reduce((n, p) => n + Object.values(p.answers).filter(Boolean).length, 0), qs = P.reduce((n, p) => n + (p.paper.questions || []).length, 0), map = ZD.topicMap(P).slice(0, 8);
 const redo = P.flatMap(p => (p.paper.questions || []).map(q => ({p, q, m: (p.answers[q.id] || {}).mine}))).filter(r => r.m && r.m.got < r.m.full).sort((a, b) => a.m.got / a.m.full - b.m.got / b.m.full);
+const ids = new Set(P.flatMap(p => (p.paper.questions || []).map(q => p.paper.id + ":" + q.id))), again = (await ZD.mistakes().catch(() => [])).filter(x => !x.done && x.due <= now && ids.has(x.id)).length;
 const top = Math.max(1, ...map.map(t => t.marks));
 main.innerHTML = `<header class="ph"><h1>Study</h1><p>Read the slides, make notes, then practise with past papers.</p></header>
 ${ZAI.ONLINE && ZAI.cfg().provider === "geminikey" && !ZAI.cfg().geminiKey ? `<section class="card"><h2>First, choose your AI</h2><p>Claude and Codex work through your own computer, on your phone too. A free Gemini key works without a computer.</p><a class="btn pri" href="settings.html">Open Settings</a></section>` : ""}
@@ -15,6 +16,7 @@ ${L.some(x => x.notes) || qs ? `<div class="find"><input id="find" type="search"
   <a class="card go" href="papers.html"><h2>Papers</h2><p>Worked answers for past-year questions.</p><b>${solved} of ${qs} questions solved</b></a>
   <a class="card go" href="practice.html"><h2>Practice</h2><p>Formula cards, similar questions and mock exams.</p><b>${due} card${due === 1 ? "" : "s"} to review</b></a>
 </div>
+${again ? `<section class="card"><h2>${again} mistake${again === 1 ? "" : "s"} to redo today</h2><a class="btn pri" href="practice.html?tab=mistakes">Open your mistakes</a></section>` : ""}
 ${redo.length ? `<section class="card"><h2>Questions to redo</h2><p class="muted">You lost marks here when you checked your working.</p><ul class="rows">${redo.slice(0, 6).map(r => `<li><a href="papers.html?paper=${encodeURIComponent(r.p.paper.id)}&q=${encodeURIComponent(r.q.id)}">${esc(r.q.label)}${r.q.topic ? ": " + esc(r.q.topic) : ""}</a><span>${esc(r.p.paper.name)}</span><span class="pill warn">${r.m.got} of ${r.m.full}</span></li>`).join("")}</ul></section>` : ""}
 <div class="grid2">
 <section class="card"><h2>Lectures</h2>${L.length ? `<ul class="rows">${L.map(x => `<li><a href="slides.html?file=${encodeURIComponent(x.file.id)}">${esc(x.file.name)}</a><span>${esc(x.subject)}</span><span class="pill ${x.notes ? "ok" : ""}">${x.notes ? (x.notes.plan && x.notes.topics.length < x.notes.plan.length ? "Notes unfinished" : "Notes ready") : "No notes"}</span></li>`).join("")}</ul>` : `<p class="muted">No lectures yet. Open Slides and add a PDF.</p>`}</section>

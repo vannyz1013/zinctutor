@@ -211,6 +211,20 @@ function notesMD(n){
 }
 
 /* ---------- Answers, in the user's style ---------- */
+/* The first n pieces of an answer (a step, a table, or the final result with its tips), and what comes next. */
+function cut(parts, n){
+  const out = []; let left = n, next = null, total = 0;
+  for (const p of arr(parts)){
+    const steps = arr(p.steps), table = p.table && arr(p.table.rows).length ? p.table : null, end = arr(p.final).filter(Boolean).length + arr(p.star).filter(Boolean).length > 0;
+    total += steps.length + (table ? 1 : 0) + (end ? 1 : 0); if (next) continue;
+    const q = {...p, steps: steps.slice(0, left), table: null, final: [], star: []}; out.push(q);
+    if (left < steps.length){ const s = steps[left]; next = {kind: "step", why: (s && s.why) || "", src: s && s.src}; continue; }
+    left -= steps.length;
+    if (table){ if (!left){ next = {kind: "table", why: ""}; continue; } q.table = table; left--; }
+    if (end){ if (!left){ next = {kind: "final", why: ""}; continue; } q.final = p.final; q.star = p.star; left--; }
+  }
+  return {parts: out, next, total};
+}
 const withTag = (h, t) => !t ? h : /<\/p>\s*$/.test(h) ? h.replace(/<\/p>\s*$/, " " + t + "</p>") : h + " " + t;
 function answerHTML(parts, tag){ // tag(step) may add the lecture page a step comes from
   return `<div class="an">${arr(parts).map(p => `<section class="an-part">${p.question || p.label ? `<div class="an-q">${p.label ? `<b>${esc(p.label)}</b> ` : ""}${line(p.question)}${p.marks ? ` <span class="an-mk">(${esc(p.marks)} marks)</span>` : ""}</div>` : ""}
@@ -241,6 +255,6 @@ Wrong: "实部 α 决定波的衰减幅度，虚部 β 决定相位变化。" Ri
 Wrong: "公式形式与场论类比", "传播常数", "Propagation constant（传播常数）". Right: "和 field theory 的 analogy", "propagation constant".
 Before you reply, look for technical words left in Chinese and change them to English.
 Maths rules: write ALL maths in LaTeX inside $...$ (inline) or $$...$$ (own line). For every division use \\frac{top}{bottom}, NEVER a slash. Units with negative powers, e.g. $\\mathrm{V\\,m^{-1}}$, never V/m. In JSON strings write each LaTeX backslash as two backslashes, and a line break as one \\n. Never use $ for money.`;
-const api = {terms, partialParts, unit, blockHTML, esc, repair, parseJSON, partial, breaks, units, fracs, tex, plainMath, md, line, missing, formulas, notesHTML, notesMD, answerHTML, answerMD, number, same, RULES};
+const api = {cut, terms, partialParts, unit, blockHTML, esc, repair, parseJSON, partial, breaks, units, fracs, tex, plainMath, md, line, missing, formulas, notesHTML, notesMD, answerHTML, answerMD, number, same, RULES};
 root.ZT = api; if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
