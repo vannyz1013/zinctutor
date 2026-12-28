@@ -1095,7 +1095,7 @@ async function markMine(p, q, fl){
     if (!m) throw Object.assign(new Error("The AI couldn't read the photo. Try again with more light, straight from above."), {say: true});
     const now = await Store.getAns(key); if (!now) return; // solved again or deleted meanwhile
     now.mine = m; await Store.putAns(key, now); const {got, full: top} = m;
-    if (window.ZD){ const e = {id: p.id + ":" + q.id, got, full: top, cause: ZD.CAUSES[r.cause] ? r.cause : "", fix: now.mine.fix, tip: now.mine.tip, at: now.mine.at}; const l = await ZD.mistakes(x => ZD.noteMistake(x, e)), m = l.find(x => x.id === e.id); if (m) toast(m.done ? "Right again. This mistake is closed." : got < top ? "Saved to your mistakes. It comes back tomorrow." : "Right this time. It comes back once more in 5 days.", 5200); }
+    if (window.ZD){ const e = {id: p.id + ":" + q.id, got, full: top, cause: ZD.CAUSES[r.cause] ? r.cause : "", fix: now.mine.fix, tip: now.mine.tip, at: now.mine.at}; const l = await ZD.mistakes(x => ZD.noteMistake(x, e)), m = l.find(x => x.id === e.id); if (m) toast(m.done ? "Right again. This mistake is closed." : got < top ? "Saved to your mistakes. It comes back tomorrow." : `Right this time. It comes back once more on ${new Date(m.due).toLocaleDateString("en-GB", {day: "numeric", month: "short"})}.`, 5200); }
   } catch (e) { console.warn(e); toast(e.say ? e.message : aiErr(e).replace("get an answer", "check your working"), 6000); }
   finally { ui.marking = null; if (curQ() === q) await renderAnswer(); }
 }

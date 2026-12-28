@@ -46,7 +46,7 @@ function gradeMistake(x, ok, now = Date.now()){ const right = ok ? (x.right || 0
 function noteMistake(list, e, now = Date.now()){
   const i = list.findIndex(x => x.id === e.id), ok = e.got >= e.full;
   if (i < 0) return ok ? list : [{...gradeMistake(e, false, now)}, ...list];
-  if (ok && list[i].done) return list;
+  if (ok && (list[i].done || (now < list[i].due && dayOf(now) !== dayOf(list[i].due)))) return list; // right again too early proves little: it still comes back on its day
   return list.map((x, k) => k !== i ? x : gradeMistake(ok ? x : {...x, ...e}, ok, now));
 }
 // Read and written in one go, so Papers and Practice in two tabs don't undo each other.
