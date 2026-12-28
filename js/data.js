@@ -41,7 +41,7 @@ function schedule(c, grade, now = Date.now()){
 
 /* Mistakes notebook. One entry per question: it comes back the next day, and 5 days after it was right once. Right twice = done. */
 const CAUSES = {formula: "Wrong formula or method", algebra: "Algebra or calculation", sign: "Sign or direction", unit: "Unit", reading: "Misread the question", incomplete: "Missing step or statement"};
-function gradeMistake(x, ok, now = Date.now()){ const right = ok ? (x.right || 0) + 1 : 0; return {...x, right, done: right >= 2, due: now + (ok ? 5 : 1) * DAY, times: (x.times || 0) + (ok ? 0 : 1)}; }
+function gradeMistake(x, ok, now = Date.now()){ const right = ok ? (x.right || 0) + 1 : 0; return {...x, right, seen: now, done: right >= 2, due: now + (ok ? 5 : 1) * DAY, times: (x.times || 0) + (ok ? 0 : 1)}; }
 /* e = {id, got, full, cause, fix, tip, at}. A right answer to a question that never went wrong is not a mistake. */
 function noteMistake(list, e, now = Date.now()){
   const i = list.findIndex(x => x.id === e.id), ok = e.got >= e.full;
@@ -54,6 +54,25 @@ async function mistakes(change){
   const t = (await db(X)).transaction("kv", change ? "readwrite" : "readonly"), o = t.objectStore("kv"); let out;
   const r = o.get("mistakes"); r.onsuccess = () => { out = Array.isArray(r.result) ? r.result : []; if (change){ const n = change(out); if (n !== out) o.put(out = n, "mistakes"); } };
   return new Promise((res, rej) => { t.oncomplete = () => res(out); t.onerror = t.onabort = () => rej(t.error); });
+}
+
+/* Marks lost before the notebook existed are added once. */
+const oldMistakes = P => mistakes(l => { const have = new Set(l.map(x => x.id)), add = P.flatMap(p => (p.paper.questions || []).map(q => ({id: p.paper.id + ":" + q.id, a: p.answers[q.id]}))).filter(({id, a}) => !have.has(id) && a && a.mine && a.mine.got < a.mine.full).map(({id, a: {mine: m}}) => ({...gradeMistake({id, got: m.got, full: m.full, cause: "", fix: m.fix, tip: m.tip, at: m.at}, false, m.at)})); return add.length ? [...add, ...l] : l; });
+
+/* What to do today, chosen by code: mistakes that are due (two at most), then new questions from the soonest exam, weak and heavy topics first. */
+const dayOf = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const daysTo = (at, now) => Math.round((Date.parse(at + "T00:00:00Z") - Date.parse(dayOf(now) + "T00:00:00Z")) / DAY);
+const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+function pickToday({papers, wrong, mocks, exams, now, n = 3, skip = []}){
+  const days = s => { const d = exams.filter(e => same(e.subject, s)).map(e => daysTo(e.at, now)); return !d.length ? null : d.some(x => x >= 0) ? Math.min(...d.filter(x => x >= 0)) : -1; };
+  const Q = papers.flatMap(p => (p.paper.questions || []).map(q => ({id: p.paper.id + ":" + q.id, p, q, left: days(p.subject), t: p.subject.trim().toLowerCase() + "|" + (q.topic || "").trim().toLowerCase()}))).filter(x => x.left !== -1), by = new Map(Q.map(x => [x.id, x]));
+  const out = wrong.filter(x => !x.done && x.due <= now && by.has(x.id) && !skip.includes(x.id)).sort((a, b) => (by.get(a.id).left ?? 999) - (by.get(b.id).left ?? 999) || a.due - b.due).slice(0, Math.max(0, Math.min(2, n))).map(x => ({id: x.id, kind: "again"}));
+  const T = {}, add = (t, got, full) => { if (!full) return; const x = T[t] = T[t] || {got: 0, full: 0}; x.got += got; x.full += full; }, tried = new Set(wrong.map(x => x.id));
+  for (const x of Q){ const m = (x.p.answers[x.q.id] || {}).mine; if (m){ tried.add(x.id); add(x.t, m.got, m.full); } for (const k of mocks) if (k.paper === x.p.paper.name) for (const r of k.rows) if (r.label === x.q.label){ tried.add(x.id); add(x.t, r.got, r.full); } }
+  const marks = {}, total = {}; for (const x of Q){ const m = x.q.marks || 5; marks[x.t] = (marks[x.t] || 0) + m; total[x.p.subject] = (total[x.p.subject] || 0) + m; }
+  const used = {}, fresh = Q.filter(x => !tried.has(x.id) && !skip.includes(x.id)), score = x => { const k = T[x.t], weak = k ? 1 - k.got / k.full : .6; return (weak + .05) * (marks[x.t] / total[x.p.subject] + .1) / ((x.left ?? 60) + 3) * Math.pow(.3, used[x.t] || 0); };
+  while (out.length < n && fresh.length){ fresh.sort((a, b) => score(b) - score(a)); const x = fresh.shift(); used[x.t] = (used[x.t] || 0) + 1; out.push({id: x.id, kind: "new"}); }
+  return out;
 }
 
 /* Backup: everything except keys, as one file. */
@@ -71,5 +90,5 @@ async function unpack(text){
 }
 /* A file saved on another device is fetched the first time it is needed. */
 const file = async (n, k) => await get(n, "blobs", k) || (window.ZS ? ZS.blob(n.slice(10), k) : null);
-window.ZD = {CAUSES, gradeMistake, noteMistake, mistakes, file, get, put, all, lectures, papers, topicMap, cardsOf, schedule, pack, unpack, S, P, X, DAY};
+window.ZD = {oldMistakes, dayOf, daysTo, pickToday, CAUSES, gradeMistake, noteMistake, mistakes, file, get, put, all, lectures, papers, topicMap, cardsOf, schedule, pack, unpack, S, P, X, DAY};
 })();

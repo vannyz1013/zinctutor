@@ -46,7 +46,7 @@ function merge(b, l, r){
   }
   return l === undefined ? r : l;
 }
-const MERGES = /^(library|cards|similar|mocks|mistakes|chat_.*)$/; // notes and answers are one piece of writing: never mixed
+const MERGES = /^(library|cards|similar|mocks|mistakes|exams|plan|chat_.*)$/; // notes and answers are one piece of writing: never mixed
 
 /* What to do with one record. b = base, l = here, r = cloud (undefined = not there). */
 function settle(key, b, l, r){
