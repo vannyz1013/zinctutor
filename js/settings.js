@@ -12,10 +12,11 @@ function draw(){
   const opts = (list, v) => list.map(x => `<option value="${esc(x[0])}"${x[0] === v ? " selected" : ""}>${esc(x[1])}</option>`).join("");
   main.innerHTML = `<header class="ph"><h1>Settings</h1></header>
   ${ZS.on ? `<section class="card" id="acc"></section>` : ""}
-  <section class="card"><h2>Which AI answers</h2>${ZAI.ONLINE && off ? `<p>To use Claude, Codex or your Google plan here, open “Start ZincTutor” on this computer, then connect. On a phone, use the Gemini free key.</p><div class="inline"><button class="btn" id="conn">Connect this computer</button></div>` : off ? `<p class="msg warn">${esc(off)}</p>` : ""}<div class="provs">${Object.keys(ZAI.LIST).map(row).join("")}</div>
+  <section class="card"><h2>Which AI answers</h2>${ZAI.PHONE ? `<p>${off ? esc(off) : st ? "Connected to your computer. Claude and Codex there answer your questions here." : "Looking for your computer…"}</p>${off ? `<div class="inline"><button class="btn" id="again">Try again</button></div>` : ""}` : ZAI.ONLINE && off ? `<p>To use Claude, Codex or your Google plan here, open “Start ZincTutor” on this computer, then connect.</p><div class="inline"><button class="btn" id="conn">Connect this computer</button></div>` : off ? `<p class="msg warn">${esc(off)}</p>` : ""}<div class="provs">${Object.keys(ZAI.LIST).map(row).join("")}</div>
     <div class="fields"><label>Claude model<select id="cm">${opts([["haiku","Haiku (light on your limit)"],["sonnet","Sonnet (recommended)"],["opus","Opus (heavy on your limit)"]], c.claudeModel)}</select></label>
     ${st && st.ollama.models.length ? `<label>Ollama model<select id="om">${opts(st.ollama.models.map(m => [m, m]), c.ollamaModel)}</select></label>` : ""}</div>
     <p class="muted">Every choice here is RM0: your existing plans, Google's free key, or your own computer. There is no pay-per-use option. When a plan reaches its limit, ZincTutor stops and tells you.</p></section>
+  ${!ZAI.PHONE && st ? `<section class="card"><h2>Use Claude and Codex on your phone</h2>${st.phone ? `<p>On. On your phone, open ZincTutor and sign in with the same Google account, once. This computer must be on, online and running “Start ZincTutor”.</p><div class="inline"><button class="btn" id="phoff">Stop phone access</button></div>` : !ZAI.ONLINE ? `<p>Turn this on from the website: open vannyz1013.github.io/zinctutor on this computer, then Settings.</p>` : ZS.signedIn() ? `<p>Your phone can ask the Claude and Codex on this computer. Set it up once here, with nothing to type on the phone.</p><div class="inline"><button class="btn pri" id="phon">Let my phone use this computer</button></div>` : `<p>Sign in with Google above first, with the account you use on your phone.</p>`}<p class="muted">Questions travel encrypted through your own ZincTutor account and aren't stored there. They use your normal plan limits.</p></section>` : ""}
   <section class="card"><h2>Gemini free key</h2><p>Get a key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> from a project without billing, then paste it here. It stays in this browser and is sent only to Google.</p>
     <form id="kf" class="inline"><input id="key" type="password" autocomplete="off" placeholder="${c.geminiKey ? "Key saved. Paste a new one to replace it" : "Paste your key"}" aria-label="Gemini key"><button class="btn pri">Save and check</button>${c.geminiKey ? `<button type="button" class="btn" id="kdel">Remove key</button>` : ""}</form>
     ${models ? `<div class="fields"><label>Gemini model<select id="gm">${opts(models.map(m => [m, m]), c.geminiModel)}</select></label></div>` : ""}
@@ -24,7 +25,7 @@ function draw(){
   <section class="card"><h2>Backup</h2><p>Download everything saved in this browser as one file. Do this before clearing browser data if you are not signed in. Restore it on another phone or computer to continue there.</p><div class="inline"><button class="btn" id="bk">Download backup</button><button class="btn" id="rs">Restore a backup</button><input type="file" id="rf" accept=".json" hidden></div><div id="rc"></div></section>`;
   if (typeof account === "function") account();
 }
-async function check(){ if (ZAI.ONLINE && await ZAI.mayAsk() !== "granted"){ off = "not connected"; return draw(); } try { st = await ZAI.status(); off = ""; } catch (e) { off = e.message; } draw(); }
+async function check(){ if (ZAI.ONLINE && !ZAI.PHONE && await ZAI.mayAsk() !== "granted"){ off = "not connected"; return draw(); } try { st = await ZAI.status(); off = ""; } catch (e) { off = e.message; } draw(); }
 async function listModels(key){ const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {headers: {"x-goog-api-key": key}}); if (!r.ok) throw new Error(r.status === 400 || r.status === 403 ? "Google didn't accept this key." : "Google answered with error " + r.status + "."); const d = await r.json(); return ["gemini-flash-latest", ...(d.models || []).filter(m => (m.supportedGenerationMethods || []).includes("generateContent") && /flash/.test(m.name) && !/image|tts|audio|live/.test(m.name)).map(m => m.name.replace("models/", "")).filter(m => m !== "gemini-flash-latest")]; }
 let pending = null;
 main.addEventListener("change", async e => {
@@ -38,6 +39,8 @@ main.addEventListener("submit", async e => { e.preventDefault(); const k = $("#k
 main.addEventListener("click", async e => {
   const id = e.target.id;
   if (id === "conn"){ try { st = await ZAI.connect(); off = ""; toast("Connected. Choose Claude or Codex above."); } catch (x) { toast(x.message); } draw(); }
+  if (id === "again"){ off = ""; st = null; draw(); check(); }
+  if (id === "phon" || id === "phoff"){ e.target.disabled = true; try { await ZAI.phoneUse(id === "phon"); toast(id === "phon" ? "Done. Now sign in on your phone." : "Phone access is off."); } catch (x) { toast(x.message); } await check(); }
   if (id === "kdel"){ ZAI.save({geminiKey: ""}); models = null; draw(); }
   if (id === "bk"){ e.target.disabled = true; try { await (await claude.use("downloads")).save({filename: `ZincTutor backup ${new Date().toLocaleDateString("en-CA")}.json`, data: await ZD.pack()}); } catch (x) { toast("Couldn't make the backup: " + x.message); } e.target.disabled = false; }
   if (id === "rs") $("#rf").click();
@@ -66,6 +69,6 @@ main.addEventListener("click", async e => {
     if (k){ await ZS.useKept(kept[+k]); toast("Done. The version it replaced is kept too."); account(); }
   } catch (x) { toast(x.message); account(); }
 });
-draw(); check(); ZS.watch(account);
-ZS.finish().catch(x => toast(x.message)).then(() => ZS.start(null));
+draw(); if (!ZAI.PHONE) check(); ZS.watch(account);
+ZS.finish().catch(x => toast(x.message)).then(() => { if (ZAI.PHONE && !st) check(); return ZS.start(null); });
 })();

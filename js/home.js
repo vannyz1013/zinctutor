@@ -8,7 +8,7 @@ const solved = P.reduce((n, p) => n + Object.values(p.answers).filter(Boolean).l
 const redo = P.flatMap(p => (p.paper.questions || []).map(q => ({p, q, m: (p.answers[q.id] || {}).mine}))).filter(r => r.m && r.m.got < r.m.full).sort((a, b) => a.m.got / a.m.full - b.m.got / b.m.full);
 const top = Math.max(1, ...map.map(t => t.marks));
 main.innerHTML = `<header class="ph"><h1>Study</h1><p>Read the slides, make notes, then practise with past papers.</p></header>
-${ZAI.ONLINE && ZAI.cfg().provider === "geminikey" && !ZAI.cfg().geminiKey ? `<section class="card"><h2>First, choose your AI</h2><p>On a phone, add a free Gemini key. On your computer you can also connect Claude or Codex.</p><a class="btn pri" href="settings.html">Open Settings</a></section>` : ""}
+${ZAI.ONLINE && ZAI.cfg().provider === "geminikey" && !ZAI.cfg().geminiKey ? `<section class="card"><h2>First, choose your AI</h2><p>Claude and Codex work through your own computer, on your phone too. A free Gemini key works without a computer.</p><a class="btn pri" href="settings.html">Open Settings</a></section>` : ""}
 ${L.some(x => x.notes) || qs ? `<div class="find"><input id="find" type="search" placeholder="Search your notes and questions" aria-label="Search your notes and questions" autocomplete="off"><div id="found"></div></div>` : ""}
 <div class="grid3">
   <a class="card go" href="slides.html"><h2>Slides</h2><p>Ask about any page and make notes in your style.</p><b>${L.length} lecture${L.length === 1 ? "" : "s"}, ${L.filter(x => x.notes).length} with notes</b></a>

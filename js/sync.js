@@ -97,6 +97,17 @@ let state = {kind: signedIn() ? "wait" : "out"}; const subs = new Set();
 const tell = s => { state = {...s, at: s.kind === "ok" ? Date.now() : state.at}; for (const f of subs) f(state); };
 const path = (uid, db, k) => `${uid}/${db}/${String(k).replace(/#/g, "@")}`;
 
+/* The phone's key to this user's computer. It lives in the account only, never among the synced study data or in a backup. */
+const LINK = "_link";
+async function linkRow(){ if (!await user()) throw new Error("Sign in with Google first."); return must(await (await client()).from("zinctutor_items").select("value,rev").eq("db", "practice").eq("key", LINK).maybeSingle()); }
+async function setLink(key){
+  for (let i = 0; i < 3; i++){
+    const row = await linkRow(), at = {db: "practice", key: LINK, base: row ? row.rev : 0};
+    const [r] = must(await (await client()).rpc("zinctutor_save", {items: [key ? {...at, value: {key}} : {...at, deleted: true}]})); if (!r.conflict) return;
+  }
+  throw new Error("Couldn't save to your account. Try again.");
+}
+
 let mine = null, started = false, timer = 0, again = false;
 const soon = (ms = 4000) => { if (!signedIn()) return; clearTimeout(timer); timer = setTimeout(() => run(), ms); };
 const locked = (name, opt, fn) => navigator.locks ? navigator.locks.request(name, opt, fn) : fn({});
@@ -112,12 +123,13 @@ async function once(){
   if (owner && owner !== u.id) return tell({kind: "other", email});
   tell({kind: "busy", email});
   const index = new Map();
-  for (let from = 0; ; from += 1000){ const rows = must(await sb.from("zinctutor_items").select("db,key,rev").order("db").order("key").range(from, from + 999)); for (const r of rows) index.set(r.db + "|" + r.key, r.rev); if (rows.length < 1000) break; }
+  for (let from = 0; ; from += 1000){ const rows = must(await sb.from("zinctutor_items").select("db,key,rev").order("db").order("key").range(from, from + 999)); for (const r of rows) if (r.key !== LINK) index.set(r.db + "|" + r.key, r.rev); if (rows.length < 1000) break; }
   const meta = await all(META, "kv"), push = []; let newer = false, note = "";
   for (const db in NAMES){
     const local = await all(NAMES[db], "kv"), base = k => meta.get(`b|${db}|${k}`);
     if (!local.size) for (const k of [...meta.keys()]) if (k.startsWith(`b|${db}|`)) meta.delete(k); // an emptied browser is not a request to delete the cloud copy
     const names = new Set(local.keys()); for (const k of [...index.keys(), ...[...meta.keys()].filter(k => k.startsWith("b|")).map(k => k.slice(2))]) if (k.startsWith(db + "|")) names.add(k.slice(db.length + 1));
+    names.delete(LINK);
     const moved = [...names].filter(k => index.has(db + "|" + k) && index.get(db + "|" + k) !== (base(k) || {}).rev), held = new Set(moved);
     if (moved.length){
       const cloud = new Map();
@@ -187,10 +199,10 @@ async function start(db, ms = 5000){
 document.addEventListener("visibilitychange", () => soon(document.hidden ? 0 : 500)); addEventListener("online", () => soon(500));
 setInterval(() => { if (!document.hidden) soon(0); }, 180000);
 
-window.ZS = {on: !!CFG.url, start, blob, run, merge, settle, canon, signedIn, get state(){ return state; }, watch: f => { subs.add(f); f(state); },
+window.ZS = {link: async () => { const r = await linkRow(); return (r && r.value && r.value.key) || null; }, setLink, on: !!CFG.url, start, blob, run, merge, settle, canon, signedIn, get state(){ return state; }, watch: f => { subs.add(f); f(state); },
   async signIn(){ const {error} = await (await client()).auth.signInWithOAuth({provider: "google", options: {redirectTo: back(), queryParams: {prompt: "select_account"}}}); if (error) throw error; },
   async finish(){ const q = new URLSearchParams(location.search); if (!CFG.url || !(q.has("code") || q.has("error"))) return; if (q.has("error")){ history.replaceState(null, "", location.pathname); throw new Error(q.get("error") === "access_denied" ? "Sign-in was cancelled." : "Google sign-in didn't finish: " + (q.get("error_description") || q.get("error"))); } await user(); if (new URLSearchParams(location.search).has("code")) history.replaceState(null, "", location.pathname); return run(); },
-  async signOut(){ await (await client()).auth.signOut({scope: "local"}); ls.set(AUTH, null); tell({kind: "out"}); },
+  async signOut(){ await (await client()).auth.signOut({scope: "local"}); ls.set(AUTH, null); ls.set("zt.link", null); tell({kind: "out"}); },
   /* Another account's work is in this browser: empty it, then take this account's copy. */
   async replaceHere(){ for (const db in NAMES) if (!await locked("zt-" + db, {ifAvailable: true}, l => !!l)) throw new Error("Close the other ZincTutor tabs first."); mute++; try { for (const n of [...Object.values(NAMES), META]) for (const s of ["kv", "blobs"]){ const t = (await open(n)).transaction(s, "readwrite"); t.objectStore(s).clear(); await done(t); } } finally { mute--; } ls.set("zt.sync.gone", null); ls.set("zt.sync.owner", null); return run(); },
   async kept(){ return [...await all(META, "kv")].filter(([k]) => k.startsWith("k|")).map(([k, value]) => { const [, at, db, ...key] = k.split("|"); return {id: k, at: +at, db, key: key.join("|"), value}; }).sort((a, b) => b.at - a.at); },

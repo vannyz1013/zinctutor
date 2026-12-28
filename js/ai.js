@@ -21,12 +21,26 @@ const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catc
 // The website reaches Claude and Codex through the ZincTutor program on the same computer. Phones use the Gemini key.
 const PC = "http://localhost:5290/";
 const ONLINE = !["localhost", "127.0.0.1"].includes(location.hostname);
+// A phone reaches the same program through the user's own account (js/link.js). It is set up once, on the computer.
+const PHONE = ONLINE && (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+const HERE = PHONE ? "your computer" : "this computer";
+let line = null, lineKey = "";
+async function findLink(){ // the newest key from the account, kept in this phone for next time
+  if (!window.ZS || !ZS.signedIn()) throw err("offline", "Sign in with Google in Settings first. Your phone then finds your computer by itself.");
+  let k; try { k = await ZS.link(); } catch (e) { throw err("offline", "Couldn't reach your account. Check your internet connection."); }
+  set("zt.link", k); if (!k) throw err("offline", "Phone use isn't turned on yet. On your computer, open ZincTutor's Settings and press “Let my phone use this computer”."); return k;
+}
+async function far(path, body, onText){
+  const saved = get("zt.link", null), go = async k => { if (!line || lineKey !== k){ if (line) (await line).close(); lineKey = k; line = ZL.phone(k); } return (await line).call(path, body, onText); };
+  if (!saved || !window.ZS || !ZS.signedIn()) return go(await findLink());
+  try { return await go(saved); } catch (e) { if (e.code !== "offline") throw e; const k = await findLink(); if (k === saved) throw e; return go(k); } // the computer was set up again
+}
 const LIST = {
-  claude: {name:"Claude", how:"Your Claude plan, through Claude Code on this computer"},
-  codex: {name:"Codex", how:"Your ChatGPT plan, through Codex on this computer"},
-  gemini: {name:"Gemini", how:"Your Google plan, through Antigravity on this computer"},
+  claude: {name:"Claude", how:"Your Claude plan, through Claude Code on " + HERE},
+  codex: {name:"Codex", how:"Your ChatGPT plan, through Codex on " + HERE},
+  gemini: {name:"Gemini", how:"Your Google plan, through Antigravity on " + HERE},
   geminikey: {name:"Gemini (free key)", how:"A free key from Google AI Studio. Also works without the ZincTutor server"},
-  ollama: {name:"Ollama", how:"Free and offline, runs on this computer. Slow, and weaker answers"}
+  ollama: {name:"Ollama", how:"Free, runs on " + HERE + ". Slow, and weaker answers"}
 };
 LIST.geminikey.how = "Your own free key from Google AI Studio. Works on phones, without a computer";
 const err = (code, message) => Object.assign(new Error(message), {code});
@@ -34,6 +48,7 @@ const cfg = () => ({provider: ONLINE ? "geminikey" : "claude", claudeModel:"sonn
 // Chrome asks once before a website may talk to a program on this computer. Ask only after a click.
 async function mayAsk(){ if (!ONLINE) return "granted"; for (const name of ["loopback-network", "local-network-access"]) try { return (await navigator.permissions.query({name})).state; } catch (e) {} return "granted"; }
 async function api(path, body, onText){
+  if (PHONE) return far(path === "connect" ? "status" : path, body, onText);
   if (ONLINE && path !== "connect" && await mayAsk() !== "granted") throw err("offline", "This website isn't connected to your computer yet. Open Settings and press “Connect this computer”.");
   if (path === "connect") path = "status";
   let r; try { r = await fetch((ONLINE ? PC : "") + "api/" + path, {...(ONLINE ? {targetAddressSpace:"loopback"} : {}), method: body ? "POST" : "GET", headers: {"X-ZincTutor":"1", ...(body ? {"Content-Type":"application/json"} : {})}, body: body && JSON.stringify(body)}); }
@@ -91,6 +106,7 @@ sample.json = async (input, opts = {}) => {
 sample.limits = async () => ({maxPromptBytes:400000, images:{maxCount:12, maxInputBytes:4000000}});
 async function ready(){
   const c = cfg(); if (c.provider === "geminikey") return !!c.geminiKey;
+  if (PHONE) return !!get("zt.link", null) || findLink().then(() => true, () => false); // don't hold the page up: if the computer is off, the question says so
   try { const s = await api("status"); return s[c.provider].state === "ok" || s[c.provider].state === "limit"; } catch (e) { return false; }
 }
 const downloads = {async save({filename, data}){ const u = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], {type:"text/plain;charset=utf-8"})), a = document.createElement("a"); a.href = u; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }};
@@ -99,5 +115,10 @@ const tts = "speechSynthesis" in window ? {speak: t => new Promise(res => { cons
 window.ZC = window.claude = {use: async n => n === "sample" ? (await ready() ? sample : null) : n === "downloads" ? downloads : n === "tts" ? tts : null};
 // Start the AI while the student is still typing (no tokens used).
 const prepare = () => { const c = cfg(); if (c.provider === "claude") api("prepare", {provider:"claude", model:c.claudeModel}).catch(() => {}); };
-window.ZAI = {ONLINE, mayAsk, prepare, connect: () => api("connect"), LIST, cfg, save: x => set("zt.ai", {...cfg(), ...x}), status: () => api("status"), sample, usage: () => { const u = get("zt.usage", {}); return u.day === new Date().toLocaleDateString("en-CA") ? u : {}; }};
+/* On the computer: make a key, give it to the program here and to the user's account. null turns it off in both places. */
+async function phoneUse(on){
+  if (!on){ let bad = null; try { await api("phone", {key: null}); } catch (e) { bad = e; } await ZS.setLink(null); if (bad) throw bad; return; }
+  const key = ZL.newKey(); await ZS.setLink(key); await api("phone", {key});
+}
+window.ZAI = {PHONE, phoneUse, ONLINE, mayAsk, prepare, connect: () => api("connect"), LIST, cfg, save: x => set("zt.ai", {...cfg(), ...x}), status: () => api("status"), sample, usage: () => { const u = get("zt.usage", {}); return u.day === new Date().toLocaleDateString("en-CA") ? u : {}; }};
 })();
