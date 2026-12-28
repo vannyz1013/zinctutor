@@ -469,7 +469,7 @@ async function buildContext(p, q){
     paper: p.name, label: q.label, summary: q.summary, imgNote, images, missed,
     qText: q.pages.map(n => `[Page ${n}]\n${tq[n - 1] || ""}`).join("\n").slice(0, 12000),
     appText: app.map(n => tq[n - 1] || "").join("\n").slice(0, 6000),
-    schemeText: p.s ? sPages.map(n => `[Answer sheet page ${n}]\n${(texts[p.s.id] || [])[n - 1] || ""}`).join("\n").slice(0, 40000) : null
+    schemeText: p.s ? sPages.map(n => `[Answer sheet page ${n}]\n${(texts[p.s.id] || [])[n - 1] || ""}`).join("\n").slice(0, 14000) : null
   };
 }
 /* The pages of the student's own lectures that fit this question; the best two also go as pictures, because formulas often come out broken as text. */
