@@ -27,7 +27,7 @@ const HERE = PHONE ? "your computer" : "this computer";
 let line = null, lineKey = "";
 async function findLink(){ // the newest key from the account, kept in this phone for next time
   if (!window.ZS || !ZS.signedIn()) throw err("offline", "Sign in with Google in Settings first. Your phone then finds your computer by itself.");
-  let k; try { k = await ZS.link(); } catch (e) { throw err("offline", "Couldn't reach your account. Check your internet connection."); }
+  let k; try { k = (await ZS.shared()).key || null; } catch (e) { throw err("offline", "Couldn't reach your account. Check your internet connection."); }
   set("zt.link", k); if (!k) throw err("offline", "Phone use isn't turned on yet. On your computer, open ZincTutor's Settings and press “Let my phone use this computer”."); return k;
 }
 async function far(path, body, onText){
@@ -104,8 +104,14 @@ sample.json = async (input, opts = {}) => {
   catch (e) { const again = await sample(input + "\n\nYour last reply was not valid JSON. Reply with the JSON only.", {...opts, json:true}); return ZT.parseJSON(again.text); }
 };
 sample.limits = async () => ({maxPromptBytes:400000, images:{maxCount:12, maxInputBytes:4000000}});
+/* On the phone: take the free Gemini key the user chose to share from the computer. A key typed on the phone itself is left alone. */
+async function pullKey(){
+  if (!PHONE || !window.ZS || !ZS.signedIn()) return false;
+  try { const g = (await ZS.shared()).gemini || "", c = cfg(); if (g && (!c.geminiKey || c.geminiShared)) set("zt.ai", {...c, geminiKey: g, geminiShared: true}); else if (!g && c.geminiShared) set("zt.ai", {...c, geminiKey: "", geminiShared: false}); } catch (e) {}
+  return !!cfg().geminiKey;
+}
 async function ready(){
-  const c = cfg(); if (c.provider === "geminikey") return !!c.geminiKey;
+  const c = cfg(); if (c.provider === "geminikey") return !!c.geminiKey || await pullKey();
   if (PHONE) return !!get("zt.link", null) || findLink().then(() => true, () => false); // don't hold the page up: if the computer is off, the question says so
   try { const s = await api("status"); return s[c.provider].state === "ok" || s[c.provider].state === "limit"; } catch (e) { return false; }
 }
@@ -117,8 +123,8 @@ window.ZC = window.claude = {use: async n => n === "sample" ? (await ready() ? s
 const prepare = () => { const c = cfg(); if (c.provider === "claude") api("prepare", {provider:"claude", model:c.claudeModel}).catch(() => {}); };
 /* On the computer: make a key, give it to the program here and to the user's account. null turns it off in both places. */
 async function phoneUse(on){
-  if (!on){ let bad = null; try { await api("phone", {key: null}); } catch (e) { bad = e; } await ZS.setLink(null); if (bad) throw bad; return; }
-  const key = ZL.newKey(); await ZS.setLink(key); await api("phone", {key});
+  if (!on){ let bad = null; try { await api("phone", {key: null}); } catch (e) { bad = e; } await ZS.share({key: null}); if (bad) throw bad; return; }
+  const key = ZL.newKey(); await ZS.share({key}); await api("phone", {key});
 }
-window.ZAI = {PHONE, phoneUse, ONLINE, mayAsk, prepare, connect: () => api("connect"), LIST, cfg, save: x => set("zt.ai", {...cfg(), ...x}), status: () => api("status"), sample, usage: () => { const u = get("zt.usage", {}); return u.day === new Date().toLocaleDateString("en-CA") ? u : {}; }};
+window.ZAI = {pullKey, PHONE, phoneUse, ONLINE, mayAsk, prepare, connect: () => api("connect"), LIST, cfg, save: x => set("zt.ai", {...cfg(), ...x}), status: () => api("status"), sample, usage: () => { const u = get("zt.usage", {}); return u.day === new Date().toLocaleDateString("en-CA") ? u : {}; }};
 })();
